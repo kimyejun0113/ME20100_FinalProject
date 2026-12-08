@@ -23,6 +23,12 @@ stabilization replaces gamma by
     gamma - 2 alpha (Phi_q v) - beta^2 Phi
 
 which turns any constraint error into a damped oscillator that decays to zero.
+
+Work
+----
+The work done by non-conservative forces (the motor) is integrated as one
+extra state, so energy(t) - energy(0) = work(t) can be checked to integrator
+accuracy instead of being estimated afterwards from sampled output.
 """
 
 from __future__ import annotations
@@ -58,17 +64,29 @@ def accelerations(
 
 @dataclass
 class Trajectory:
-    """Result of a simulation. Row k of q, v, lam belongs to time t[k]."""
+    """Result of a simulation. Row k of q, v, lam belongs to time t[k].
+
+    `work[k]` is the work done by non-conservative forces from 0 to t[k].
+    `terminal_event` is the index of the event that stopped the run, or None
+    if it ran to `t_end`.
+    """
 
     t: np.ndarray
     q: np.ndarray
     v: np.ndarray
     lam: np.ndarray
+    work: np.ndarray
     t_events: list = field(default_factory=list)
+    terminal_event: int | None = None
     n_rhs_evaluations: int = 0
 
     def energy(self, model) -> np.ndarray:
         return np.array([model.energy(q, v) for q, v in zip(self.q, self.v)])
+
+    def energy_balance_error(self, model) -> np.ndarray:
+        """energy(t) - energy(0) - work(t); zero for an exact solution."""
+        energy = self.energy(model)
+        return energy - energy[0] - self.work
 
     def constraint_error(self, model) -> np.ndarray:
         """Largest absolute constraint residual at every output time."""
@@ -86,12 +104,13 @@ def simulate(
     atol: float = 1e-12,
     stabilization: tuple[float, float] = DEFAULT_STABILIZATION,
 ) -> Trajectory:
-    """Integrate the model from t = 0 to `t_end`.
+    """Integrate the model from t = 0 until `t_end` or a terminal event.
 
     `events` are functions f(t, q, v) whose zero crossings are located by the
     integrator. Give a function the attributes `terminal = True` and/or
     `direction = +1 / -1` to stop there or to select the crossing direction
-    (same convention as scipy.integrate.solve_ivp).
+    (same convention as scipy.integrate.solve_ivp). The output holds `n_out`
+    equally spaced samples between 0 and the time the run actually ended.
     """
     n = model.n_coords
     q0 = np.asarray(q0, dtype=float)
@@ -99,16 +118,16 @@ def simulate(
     _check_initial_state(model, q0, v0)
 
     def rhs(t, state):
-        q, v = state[:n], state[n:]
+        q, v = state[:n], state[n : 2 * n]
         a, _ = accelerations(model, q, v, t, stabilization)
-        return np.concatenate([v, a])
+        return np.concatenate([v, a, [model.nonconservative_power(q, v, t)]])
 
     solution = solve_ivp(
         rhs,
         (0.0, t_end),
-        np.concatenate([q0, v0]),
+        np.concatenate([q0, v0, [0.0]]),
         method="DOP853",
-        t_eval=np.linspace(0.0, t_end, n_out),
+        dense_output=True,
         events=[_wrap_event(event, n) for event in events] or None,
         rtol=rtol,
         atol=atol,
@@ -116,15 +135,28 @@ def simulate(
     if solution.status < 0:
         raise RuntimeError(f"integration failed: {solution.message}")
 
-    q, v = solution.y[:n].T, solution.y[n:].T
+    t_events = list(solution.t_events) if solution.t_events is not None else []
+    terminal_event = None
+    if solution.status == 1:  # stopped by a terminal event
+        terminal_event = max(
+            (i for i, times in enumerate(t_events) if times.size),
+            key=lambda i: t_events[i][-1],
+        )
+
+    t = np.linspace(0.0, solution.t[-1], n_out)
+    states = solution.sol(t)
+    states[:, -1] = solution.y[:, -1]  # exact end state, not the interpolated one
+    q, v, work = states[:n].T, states[n : 2 * n].T, states[2 * n]
     lam = np.array([accelerations(model, qk, vk, tk, stabilization)[1]
-                    for tk, qk, vk in zip(solution.t, q, v)])
+                    for tk, qk, vk in zip(t, q, v)])
     return Trajectory(
-        t=solution.t,
+        t=t,
         q=q,
         v=v,
         lam=lam,
-        t_events=list(solution.t_events) if solution.t_events is not None else [],
+        work=work,
+        t_events=t_events,
+        terminal_event=terminal_event,
         n_rhs_evaluations=solution.nfev,
     )
 
@@ -141,7 +173,7 @@ def _check_initial_state(model, q0: np.ndarray, v0: np.ndarray, tol: float = 1e-
 
 def _wrap_event(event, n: int):
     def wrapped(t, state):
-        return event(t, state[:n], state[n:])
+        return event(t, state[:n], state[n : 2 * n])
 
     wrapped.terminal = getattr(event, "terminal", False)
     wrapped.direction = getattr(event, "direction", 0)

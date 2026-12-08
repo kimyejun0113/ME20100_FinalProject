@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from linkjump import Body, CoordinateLock, Model, Point, RevoluteJoint
+from linkjump import Body, CoordinateLock, GroundContact, Model, Point, RevoluteJoint
 
 
 @pytest.fixture
@@ -31,6 +31,7 @@ def constraints_under_test(first, second):
         RevoluteJoint(Point(first, (0.3, -0.2)), Point(second, (-0.5, 0.1))),
         RevoluteJoint(Point(None, (1.0, 2.0)), Point(second, (0.4, 0.7))),
         CoordinateLock(first, "theta", 0.25),
+        GroundContact(Point(second, (0.2, -0.6))),
     ]
 
 

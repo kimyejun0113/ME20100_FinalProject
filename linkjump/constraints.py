@@ -40,6 +40,38 @@ class RevoluteJoint:
         return -(self.point_a.centripetal(q, v) - self.point_b.centripetal(q, v))
 
 
+class GroundContact:
+    """A point (the foot) stays at ground height. Horizontal sliding is free,
+    i.e. the ground is frictionless.
+
+    The equation itself is two-sided, but real ground can only push. The
+    multiplier tells which case we are in: `normal_force(lam)` is the upward
+    force of the ground on the foot, and the jump simulation removes the
+    contact at the instant this force reaches zero (take-off).
+    """
+
+    n_eq = 1
+
+    def __init__(self, point: Point, height: float = 0.0) -> None:
+        self.point = point
+        self.height = height
+
+    def residual(self, q: np.ndarray) -> np.ndarray:
+        return np.array([self.point.position(q)[1] - self.height])
+
+    def jacobian(self, q: np.ndarray) -> np.ndarray:
+        return self.point.jacobian(q)[1:2]
+
+    def gamma(self, q: np.ndarray, v: np.ndarray) -> np.ndarray:
+        return np.array([-self.point.centripetal(q, v)[1]])
+
+    @staticmethod
+    def normal_force(lam: float) -> float:
+        # Equations of motion are M a + Phi_q^T lam = Q, so the constraint
+        # pushes the system with -Phi_q^T lam: an upward force of -lam.
+        return -lam
+
+
 class CoordinateLock:
     """Hold one coordinate of one body at a fixed value.
 

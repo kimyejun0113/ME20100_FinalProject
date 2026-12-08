@@ -130,6 +130,15 @@ class Model:
     def n_constraints(self) -> int:
         return sum(constraint.n_eq for constraint in self.constraints)
 
+    def constraint_rows(self, constraint) -> slice:
+        """Rows of the residual / multiplier vector that belong to `constraint`."""
+        start = 0
+        for candidate in self.constraints:
+            if candidate is constraint:
+                return slice(start, start + candidate.n_eq)
+            start += candidate.n_eq
+        raise ValueError("constraint is not part of this model")
+
     def degrees_of_freedom(self, q: np.ndarray) -> int:
         """Coordinates minus independent constraints at configuration q."""
         if not self.constraints:
@@ -160,6 +169,20 @@ class Model:
         for force in self.forces:
             total += force.generalized_force(self, q, v, t)
         return total
+
+    def nonconservative_power(self, q: np.ndarray, v: np.ndarray, t: float) -> float:
+        return float(sum(force.power(self, q, v, t) for force in self.forces))
+
+    # ---- centre of mass -------------------------------------------------
+    def total_mass(self) -> float:
+        return float(sum(body.mass for body in self.bodies))
+
+    def center_of_mass(self, q: np.ndarray) -> np.ndarray:
+        masses = self.mass_vector()[0::3]
+        return np.array([masses @ q[0::3], masses @ q[1::3]]) / masses.sum()
+
+    def com_velocity(self, v: np.ndarray) -> np.ndarray:
+        return self.center_of_mass(v)  # same weighted average, applied to velocities
 
     # ---- energy ---------------------------------------------------------
     def kinetic_energy(self, v: np.ndarray) -> float:
