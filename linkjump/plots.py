@@ -203,7 +203,7 @@ def figure_convergence(summary: dict, views: list[DesignView]):
                     label=view.label if k == 0 else None)
     ax.set(xlabel="generation", ylabel="best jump height so far [mm]",
            title="Optimizer convergence (one line per random seed)")
-    ax.legend(fontsize=8, loc="lower right")
+    _legend_below(fig, ax, 2)  # two columns: the four cases fit in two rows
     return fig
 
 
