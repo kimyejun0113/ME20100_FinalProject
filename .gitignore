@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+.ipynb_checkpoints/
+
+# Profiling output
+*.prof
+
+# Editor / OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+
+# Course handouts and proposal materials (kept locally, not part of the code repo)
+ME20100_2026_Final_Project.pdf
+ME20100_2026_Final_Project_Proposal.pdf
+*FinalProposal*.pptx
+proposal_plan.md
+발표대본*
