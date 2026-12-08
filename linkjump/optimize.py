@@ -33,56 +33,81 @@ class OptimizationResult:
     elapsed: float                          # s, wall clock
     history: list[float] = field(default_factory=list)   # best cost after each generation
     message: str = ""
+    first_feasible_x: np.ndarray | None = None   # first feasible best-of-generation design
+    first_feasible_generation: int | None = None
 
 
 def optimize(problem: DesignProblem, seed: int = 0, workers: int = 1,
              population: int = 20, max_generations: int = 200,
-             tolerance: float = 1e-4, initial: np.ndarray | None = None) -> OptimizationResult:
-    """Minimize the problem cost. The population holds `population` designs
-    per design variable. `initial` optionally seeds the first population with
-    known designs (rows); the rest is filled with random ones."""
+             tolerance: float = 1e-6, zoom_stages: int = 0,
+             zoom_generations: int = 100, zoom_factor: float = 0.3) -> OptimizationResult:
+    """Minimize the problem cost.
+
+    Stage 1 is a global search over the full bounds; the population holds
+    `population` designs per design variable.
+
+    Each of the `zoom_stages` that follow repeats the search inside a box
+    around the best design found so far. The box is `zoom_factor` times
+    smaller than the previous one in every variable. The best design is put
+    into the new population, so a stage can never make the result worse.
+    The global stage finds the right region; the zoom stages spend their
+    evaluations on refining it instead of on designs far away.
+    """
     history: list[float] = []
+    first_feasible: dict = {}
 
     def record(intermediate_result) -> None:
         history.append(float(intermediate_result.fun))
+        if intermediate_result.fun <= 0.0 and not first_feasible:
+            first_feasible["x"] = np.array(intermediate_result.x)
+            first_feasible["generation"] = len(history)
 
-    n_variables = len(problem.variables)
-    init = "latinhypercube"
-    if initial is not None:
-        rng = np.random.default_rng(seed)
-        low, high = np.array(problem.bounds).T
-        init = rng.uniform(low, high, size=(population * n_variables, n_variables))
-        init[: len(initial)] = initial
+    def search(bounds, generations: int, stage: int, x0=None):
+        return differential_evolution(
+            problem,
+            bounds,
+            integrality=problem.integrality,
+            seed=seed + 1000 * stage,
+            popsize=population,
+            maxiter=generations,
+            tol=tolerance,
+            mutation=(0.5, 1.0),
+            recombination=0.7,
+            x0=x0,
+            polish=False,            # the cost is not smooth, a gradient polish would not help
+            updating="deferred",     # required for parallel evaluation; also keeps
+            workers=workers,         # the result independent of the number of workers
+            callback=record,
+        )
 
+    low, high = np.array(problem.bounds, dtype=float).T
+    integer = problem.integrality
     start = time.perf_counter()
-    result = differential_evolution(
-        problem,
-        problem.bounds,
-        integrality=problem.integrality,
-        seed=seed,
-        popsize=population,
-        maxiter=max_generations,
-        tol=tolerance,
-        mutation=(0.5, 1.0),
-        recombination=0.7,
-        init=init,
-        polish=False,            # the cost is not smooth, a gradient polish would not help
-        updating="deferred",     # required for parallel evaluation; also keeps
-        workers=workers,         # the result independent of the number of workers
-        callback=record,
-    )
+    result = search(problem.bounds, max_generations, stage=0)
+    n_evaluations, n_generations = int(result.nfev), int(result.nit)
+    width = high - low
+    for stage in range(1, zoom_stages + 1):
+        width = width * zoom_factor
+        box_low = np.where(integer, low, np.maximum(low, result.x - width / 2))
+        box_high = np.where(integer, high, np.minimum(high, result.x + width / 2))
+        result = search(list(zip(box_low, box_high)), zoom_generations, stage, x0=result.x)
+        n_evaluations += int(result.nfev)
+        n_generations += int(result.nit)
     elapsed = time.perf_counter() - start
+
     return OptimizationResult(
         x=result.x,
         values=problem.decode(result.x),
         cost=float(result.fun),
         feasible=bool(result.fun <= 0.0),
         seed=seed,
-        n_evaluations=int(result.nfev),
-        n_generations=int(result.nit),
+        n_evaluations=n_evaluations,
+        n_generations=n_generations,
         elapsed=elapsed,
         history=history,
         message=str(result.message),
+        first_feasible_x=first_feasible.get("x"),
+        first_feasible_generation=first_feasible.get("generation"),
     )
 
 

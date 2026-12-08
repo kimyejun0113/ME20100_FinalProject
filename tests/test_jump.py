@@ -34,7 +34,8 @@ def test_simulator_matches_independent_one_coordinate_model(case):
     assert jump.end_reason == reference["end_reason"]
     assert jump.stance_time == pytest.approx(reference["stance_time"], rel=1e-6)
     assert jump.takeoff_velocity == pytest.approx(reference["takeoff_velocity"], rel=1e-6)
-    assert jump.height == pytest.approx(reference["height"], rel=1e-6)
+    assert jump.stance_rise == pytest.approx(reference["stance_rise"], rel=1e-6)
+    assert jump.apex_rise == pytest.approx(reference["height"], rel=1e-6)
     assert jump.normal_force[0] == pytest.approx(reference["initial_ground_force"], rel=1e-6)
 
     i_crank = 3 * leg.crank.index + 2
@@ -64,11 +65,11 @@ def test_liftoff_happens_exactly_when_ground_force_is_zero():
     assert abs(jump.normal_force[-1]) < 1e-6
 
 
-def test_height_is_stance_rise_plus_ballistic_rise():
+def test_jump_height_is_the_ballistic_rise_after_take_off():
     leg, jump = tight_jump("fourbar", FOURBAR)
-    ballistic = jump.takeoff_velocity**2 / (2 * leg.params.gravity)
-    assert jump.height == pytest.approx(jump.stance_rise + ballistic)
-    assert jump.flight_rise == pytest.approx(ballistic)
+    assert jump.height == pytest.approx(jump.takeoff_velocity**2 / (2 * leg.params.gravity))
+    assert jump.apex_rise == pytest.approx(jump.stance_rise + jump.height)
+    assert jump.stance_rise > 0.0
 
 
 def test_result_does_not_depend_on_integrator_tolerance():
@@ -96,7 +97,7 @@ def test_motor_too_weak_to_lift_is_reported_as_collapsed():
     weak = LegParameters(stall_torque=0.05)
     _, jump = tight_jump("single_link", SINGLE_LINK, weak)
     assert jump.end_reason == "collapsed"
-    assert jump.height < 0.0
+    assert jump.height == 0.0 and jump.stance_rise < 0.0
 
 
 def test_stronger_motor_jumps_higher():

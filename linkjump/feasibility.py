@@ -13,8 +13,9 @@ follow from an infeasible design towards the feasible region.
     C4 foot slide    horizontal foot travel <= slide_ratio * trunk rise
     C5 extension     the leg extends monotonically and by at least `min_stroke`
     C6 ground        no joint dips below the ground
-    C7 torque        the motor can hold the start pose (against the spring)
-                     and can start the motion (against gravity)
+    C7 torque        the motor can hold the leg still at every pose of the
+                     stroke (so it can crouch slowly and wind up the spring
+                     on its own) and can start the motion from the crouch
 """
 
 from __future__ import annotations
@@ -45,7 +46,8 @@ class DesignLimits:
 class Feasibility:
     violations: dict[str, float] = field(default_factory=dict)
     sweep: StrokeSweep | None = None
-    holding_torque: float | None = None
+    holding_torque: float | None = None        # N m at the start pose, drive direction
+    max_holding_torque: float | None = None    # N m, largest magnitude over the stroke
 
     @property
     def ok(self) -> bool:
@@ -70,6 +72,20 @@ def holding_torque(leg: Leg) -> float:
     lock = CoordinateLock(leg.crank, "theta", leg.crank_start)
     lam, _ = static_reactions(model, q, load, extra=(lock,))
     return -leg.drive_direction * lam[-1]
+
+
+def holding_torque_profile(leg: Leg, sweep: StrokeSweep) -> np.ndarray:
+    """Holding torque at every pose of the stroke, by virtual work: the motor
+    torque times d(travel) must balance the work of all other loads, so
+    torque = -(load . dq/d(travel))."""
+    model = leg.model
+    zero = np.zeros(model.n_coords)
+    torque = np.empty(sweep.crank_angle.size)
+    for k, q in enumerate(sweep.q):
+        load = sum(force.generalized_force(model, q, zero, 0.0)
+                   for force in model.forces if not isinstance(force, Motor))
+        torque[k] = -load @ sweep.velocity[k]
+    return torque
 
 
 def static_foot_force(leg: Leg, sweep: StrokeSweep) -> np.ndarray:
@@ -116,9 +132,11 @@ def check_design(leg: Leg, limits: DesignLimits = DesignLimits(),
     lowest = np.min(y + sweep.trunk_height[:, None])
     violations["C6_ground"] = max(0.0, -lowest - 1e-9) / (y_max - y_min)
 
-    result.holding_torque = holding_torque(leg)
+    torque = holding_torque_profile(leg, sweep)
+    result.holding_torque = float(torque[0])
+    result.max_holding_torque = float(np.max(np.abs(torque)))
     stall = leg.params.stall_torque
-    violations["C7_torque"] = max(0.0, abs(result.holding_torque) - stall) / stall
+    violations["C7_torque"] = max(0.0, result.max_holding_torque - stall) / stall
     if result.holding_torque >= stall:  # exactly balanced also cannot start
         violations["C7_torque"] = max(violations["C7_torque"], 1e-6)
 

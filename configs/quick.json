@@ -1,0 +1,62 @@
+{
+  "description": "Small smoke run (about half a minute): used by the system tests and to try the pipeline.",
+  "parameters": {
+    "trunk_mass": 1.0,
+    "trunk_inertia": 0.01,
+    "link_density": 0.1,
+    "gravity": 9.81,
+    "stall_torque": 2.0,
+    "no_load_speed": 20.0
+  },
+  "limits": {
+    "min_crank_travel": 0.3,
+    "transmission_min_deg": 30.0,
+    "box": [
+      -0.075,
+      0.075,
+      -0.25,
+      0.05
+    ],
+    "slide_ratio": 0.1,
+    "min_stroke": 0.03,
+    "min_leverage": 0.005
+  },
+  "optimizer": {
+    "population": 8,
+    "max_generations": 12,
+    "tolerance": 1e-06,
+    "rtol": 1e-08,
+    "seeds": [
+      0,
+      1
+    ],
+    "zoom_stages": 1,
+    "zoom_generations": 5,
+    "zoom_factor": 0.3
+  },
+  "cases": [
+    {
+      "name": "single_link",
+      "label": "Single link",
+      "topology": "single_link",
+      "objective": "jump",
+      "exempt": [
+        "C3_box",
+        "C4_foot_slide"
+      ],
+      "keep_first_feasible": "single_link_initial",
+      "first_feasible_label": "Single link, first feasible"
+    },
+    {
+      "name": "single_link_spring",
+      "label": "Single link + spring",
+      "topology": "single_link",
+      "objective": "jump",
+      "spring": true,
+      "exempt": [
+        "C3_box",
+        "C4_foot_slide"
+      ]
+    }
+  ]
+}

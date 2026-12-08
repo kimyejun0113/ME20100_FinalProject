@@ -26,6 +26,7 @@ class StrokeSweep:
     crank_angle: np.ndarray
     n_reached: int
     q: np.ndarray                   # (n, n_coords)
+    velocity: np.ndarray            # (n, n_coords) dq / d(crank travel)
     trunk_height: np.ndarray        # hip height above the ground, m
     foot_x: np.ndarray              # horizontal foot position, m
     leverage: np.ndarray            # d(trunk height) / d(crank travel), m/rad
@@ -56,6 +57,7 @@ def sweep_stroke(leg: Leg, n_steps: int = 31) -> StrokeSweep:
     n_pairs, n_joints = len(leg.transmission_pairs), len(leg.joints)
 
     q_all = np.full((n_steps, model.n_coords), np.nan)
+    velocity = np.full((n_steps, model.n_coords), np.nan)
     trunk_height = np.full(n_steps, np.nan)
     foot_x = np.full(n_steps, np.nan)
     leverage = np.full(n_steps, np.nan)
@@ -74,11 +76,13 @@ def sweep_stroke(leg: Leg, n_steps: int = 31) -> StrokeSweep:
         q_all[k] = q
         trunk_height[k] = q[i_trunk_y]
         foot_x[k] = leg.foot.position(q)[0]
-        leverage[k] = stroke_velocity(leg, q)[i_trunk_y]
+        velocity[k] = stroke_velocity(leg, q)
+        leverage[k] = velocity[k, i_trunk_y]
         for j, (body_1, body_2) in enumerate(leg.transmission_pairs):
             transmission[k, j] = abs(np.sin(q[3 * body_1.index + 2] - q[3 * body_2.index + 2]))
         for j, point in enumerate(leg.joints):
             joints[k, j] = point.position(q) - hip
         n_reached = k + 1
 
-    return StrokeSweep(angles, n_reached, q_all, trunk_height, foot_x, leverage, transmission, joints)
+    return StrokeSweep(angles, n_reached, q_all, velocity, trunk_height, foot_x, leverage,
+                       transmission, joints)

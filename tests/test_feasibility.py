@@ -6,7 +6,8 @@ import numpy as np
 import pytest
 
 from linkjump import CoordinateLock, Gravity, static_reactions
-from linkjump.feasibility import DesignLimits, check_design, holding_torque, static_foot_force
+from linkjump.feasibility import (DesignLimits, check_design, holding_torque,
+                                  holding_torque_profile, static_foot_force)
 from linkjump.kinematics import stroke_velocity, sweep_stroke
 from linkjump.legs import LegParameters, build_leg
 from tests.designs import FOURBAR, SINGLE_LINK, SIXBAR, SPRING
@@ -66,6 +67,19 @@ def test_holding_torque_equals_gravity_torque_from_virtual_work(topology, values
     expected = -weight @ stroke_velocity(leg, leg.q0)
     assert holding_torque(leg) == pytest.approx(expected, rel=1e-9)
     assert holding_torque(leg) > 0.0  # gravity tries to fold the leg
+
+
+@pytest.mark.parametrize("values", [FOURBAR, {**FOURBAR, **SPRING}])
+def test_holding_torque_profile_agrees_with_lock_reaction_and_potential_energy(values):
+    leg = build_leg("fourbar", values)
+    sweep = sweep_stroke(leg, 41)
+    profile = holding_torque_profile(leg, sweep)
+    # Two independent ways to get the same number at the start pose ...
+    assert profile[0] == pytest.approx(holding_torque(leg), rel=1e-9)
+    # ... and along the stroke it must be the slope of the potential energy.
+    travel = np.abs(sweep.crank_angle - leg.crank_start)
+    energy = np.array([leg.model.potential_energy(q) for q in sweep.q])
+    assert np.allclose(profile[3:-3], np.gradient(energy, travel)[3:-3], rtol=2e-2, atol=1e-3)
 
 
 def test_spring_reduces_the_holding_torque_by_its_preload_torque():

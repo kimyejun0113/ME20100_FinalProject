@@ -19,8 +19,16 @@ change the total momentum either). The apex therefore follows directly from
 the centre-of-mass velocity at the end of stance; no flight simulation is
 needed.
 
-    jump height = rise of the centre of mass from the start pose to the apex
-                = (rise during stance) + v_com^2 / (2 g)
+Jump height
+-----------
+    height      = v_com^2 / (2 g)        rise of the centre of mass in flight
+    stance_rise = rise of the centre of mass while the foot is on the ground
+    apex_rise   = stance_rise + height   total rise from the crouched pose
+
+`height` is the quantity that is optimized. The first version of this project
+optimized `apex_rise` instead, and the optimizer answered with legs that just
+stand up slowly: a long stroke gives a large stance_rise with almost no
+flight. Standing up is not jumping, so only the ballistic part counts.
 """
 
 from __future__ import annotations
@@ -38,9 +46,9 @@ BACKDRIVE_TOLERANCE = 1e-3  # rad the crank may move backwards before "collapsed
 
 @dataclass
 class JumpResult:
-    height: float                # m, centre-of-mass rise from start pose to apex
-    stance_rise: float           # m, part of the rise that happens on the ground
-    flight_rise: float           # m, ballistic part
+    height: float                # m, jump height: centre-of-mass rise in flight
+    stance_rise: float           # m, centre-of-mass rise while on the ground
+    apex_rise: float             # m, stance_rise + height
     takeoff_velocity: float      # m/s, vertical centre-of-mass velocity at end of stance
     stance_time: float           # s
     end_reason: str
@@ -82,13 +90,13 @@ def simulate_jump(leg: Leg, rtol: float = 1e-8, atol: float = 1e-10,
     stance_rise = (model.center_of_mass(trajectory.q[-1])[1]
                    - model.center_of_mass(trajectory.q[0])[1])
     takeoff_velocity = model.com_velocity(trajectory.v[-1])[1]
-    flight_rise = max(takeoff_velocity, 0.0) ** 2 / (2.0 * leg.params.gravity)
+    height = max(takeoff_velocity, 0.0) ** 2 / (2.0 * leg.params.gravity)
     normal_force = -trajectory.lam[:, contact_rows.start]
 
     return JumpResult(
-        height=stance_rise + flight_rise,
+        height=height,
         stance_rise=stance_rise,
-        flight_rise=flight_rise,
+        apex_rise=stance_rise + height,
         takeoff_velocity=takeoff_velocity,
         stance_time=trajectory.t[-1],
         end_reason=end_reason,

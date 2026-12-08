@@ -22,3 +22,7 @@ ME20100_2026_Final_Project_Proposal.pdf
 *FinalProposal*.pptx
 proposal_plan.md
 발표대본*
+
+# Local run logs and scratch outputs
+*.log
+results_quick/

@@ -1,0 +1,79 @@
+{
+  "description": "Full design study: which leg mechanism jumps highest with the same motor.",
+  "parameters": {
+    "trunk_mass": 1.0,
+    "trunk_inertia": 0.01,
+    "link_density": 0.1,
+    "gravity": 9.81,
+    "stall_torque": 2.0,
+    "no_load_speed": 20.0
+  },
+  "limits": {
+    "min_crank_travel": 0.3,
+    "transmission_min_deg": 30.0,
+    "box": [
+      -0.075,
+      0.075,
+      -0.25,
+      0.05
+    ],
+    "slide_ratio": 0.1,
+    "min_stroke": 0.03,
+    "min_leverage": 0.005
+  },
+  "optimizer": {
+    "population": 15,
+    "max_generations": 400,
+    "tolerance": 1e-06,
+    "rtol": 1e-08,
+    "zoom_stages": 2,
+    "zoom_generations": 100,
+    "zoom_factor": 0.3,
+    "seeds": [
+      0,
+      1,
+      2
+    ]
+  },
+  "cases": [
+    {
+      "name": "single_link",
+      "label": "Single link (no size limit)",
+      "topology": "single_link",
+      "objective": "jump",
+      "exempt": [
+        "C3_box",
+        "C4_foot_slide"
+      ],
+      "max_generations": 100
+    },
+    {
+      "name": "fourbar",
+      "label": "Four-bar, max jump",
+      "topology": "fourbar",
+      "objective": "jump",
+      "keep_first_feasible": "fourbar_initial",
+      "first_feasible_label": "Four-bar, first feasible"
+    },
+    {
+      "name": "fourbar_force",
+      "label": "Four-bar, max force",
+      "topology": "fourbar",
+      "objective": "force"
+    },
+    {
+      "name": "fourbar_spring",
+      "label": "Four-bar + spring",
+      "topology": "fourbar",
+      "objective": "jump",
+      "spring": true
+    },
+    {
+      "name": "sixbar",
+      "label": "Six-bar, max jump",
+      "topology": "sixbar",
+      "objective": "jump",
+      "max_generations": 1000
+    }
+  ]
+}
