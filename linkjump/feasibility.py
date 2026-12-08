@@ -1,0 +1,132 @@
+"""Decide whether a leg design is acceptable, and say why if it is not.
+
+Each check returns a violation: 0.0 when the design passes, and a positive,
+roughly normalized number that grows the further the design is from passing.
+The graded value (instead of a plain yes/no) gives the optimizer a slope to
+follow from an infeasible design towards the feasible region.
+
+    C0 travel        crank travel is at least `min_crank_travel`
+    C1 assembly      the leg can be assembled over the whole stroke
+    C2 transmission  angle between force-transmitting links stays in
+                     [transmission_min_deg, 180 - transmission_min_deg]
+    C3 box           all joints and the foot stay inside the size box (fixed to the trunk)
+    C4 foot slide    horizontal foot travel <= slide_ratio * trunk rise
+    C5 extension     the leg extends monotonically and by at least `min_stroke`
+    C6 ground        no joint dips below the ground
+    C7 torque        the motor can hold the start pose (against the spring)
+                     and can start the motion (against gravity)
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+import numpy as np
+
+from .constraints import CoordinateLock
+from .forces import Motor
+from .kinematics import StrokeSweep, sweep_stroke
+from .legs import Leg
+from .statics import static_reactions
+
+
+@dataclass(frozen=True)
+class DesignLimits:
+    min_crank_travel: float = 0.3          # rad
+    transmission_min_deg: float = 30.0
+    box: tuple[float, float, float, float] = (-0.075, 0.075, -0.25, 0.05)  # x_min, x_max, y_min, y_max (m, from the hip)
+    slide_ratio: float = 0.10
+    min_stroke: float = 0.03               # m
+    min_leverage: float = 0.005            # m/rad
+    exempt: tuple[str, ...] = ()           # names of checks to skip
+
+
+@dataclass
+class Feasibility:
+    violations: dict[str, float] = field(default_factory=dict)
+    sweep: StrokeSweep | None = None
+    holding_torque: float | None = None
+
+    @property
+    def ok(self) -> bool:
+        return all(value == 0.0 for value in self.violations.values())
+
+    @property
+    def total_violation(self) -> float:
+        return float(sum(self.violations.values()))
+
+    def reasons(self) -> list[str]:
+        return [name for name, value in self.violations.items() if value > 0.0]
+
+
+def holding_torque(leg: Leg) -> float:
+    """Motor torque, positive in the drive direction, that keeps the leg at
+    rest in its start pose. It is found by locking the crank and reading the
+    reaction of that lock under every load except the motor."""
+    model, q = leg.model, leg.q0
+    v = np.zeros(model.n_coords)
+    load = sum(force.generalized_force(model, q, v, 0.0)
+               for force in model.forces if not isinstance(force, Motor))
+    lock = CoordinateLock(leg.crank, "theta", leg.crank_start)
+    lam, _ = static_reactions(model, q, load, extra=(lock,))
+    return -leg.drive_direction * lam[-1]
+
+
+def static_foot_force(leg: Leg, sweep: StrokeSweep) -> np.ndarray:
+    """Ground force the stalled motor alone can produce at each pose of the
+    stroke (virtual work: torque * d(angle) = force * d(height))."""
+    with np.errstate(divide="ignore"):
+        return leg.params.stall_torque / sweep.leverage
+
+
+def check_design(leg: Leg, limits: DesignLimits = DesignLimits(),
+                 n_steps: int = 31) -> Feasibility:
+    result = Feasibility()
+    violations = result.violations
+
+    travel = abs(leg.crank_end - leg.crank_start)
+    violations["C0_travel"] = max(0.0, limits.min_crank_travel - travel) / limits.min_crank_travel
+    if violations["C0_travel"] > 0.0:
+        return _apply_exemptions(result, limits)
+
+    sweep = sweep_stroke(leg, n_steps)
+    result.sweep = sweep
+    violations["C1_assembly"] = 1.0 - sweep.n_reached / n_steps
+    if not sweep.completed:
+        return _apply_exemptions(result, limits)
+
+    sine_limit = np.sin(np.radians(limits.transmission_min_deg))
+    worst_sine = np.min(sweep.transmission_sine, initial=1.0)
+    violations["C2_transmission"] = max(0.0, sine_limit - worst_sine) / sine_limit
+
+    x_min, x_max, y_min, y_max = limits.box
+    x, y = sweep.joints[..., 0], sweep.joints[..., 1]
+    outside = max(np.max(x_min - x), np.max(x - x_max), np.max(y_min - y), np.max(y - y_max), 0.0)
+    violations["C3_box"] = outside / (y_max - y_min)
+
+    rise = sweep.trunk_height[-1] - sweep.trunk_height[0]
+    slide = np.ptp(sweep.foot_x)
+    violations["C4_foot_slide"] = max(0.0, slide - limits.slide_ratio * max(rise, 0.0)) / limits.min_stroke
+
+    violations["C5_extension"] = (
+        max(0.0, limits.min_stroke - rise) / limits.min_stroke
+        + max(0.0, limits.min_leverage - np.min(sweep.leverage)) / limits.min_leverage
+    )
+
+    lowest = np.min(y + sweep.trunk_height[:, None])
+    violations["C6_ground"] = max(0.0, -lowest - 1e-9) / (y_max - y_min)
+
+    result.holding_torque = holding_torque(leg)
+    stall = leg.params.stall_torque
+    violations["C7_torque"] = max(0.0, abs(result.holding_torque) - stall) / stall
+    if result.holding_torque >= stall:  # exactly balanced also cannot start
+        violations["C7_torque"] = max(violations["C7_torque"], 1e-6)
+
+    return _apply_exemptions(result, limits)
+
+
+def _apply_exemptions(result: Feasibility, limits: DesignLimits) -> Feasibility:
+    for name in limits.exempt:
+        if name in result.violations:
+            result.violations[name] = 0.0
+    return result

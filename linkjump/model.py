@@ -97,6 +97,12 @@ class Model:
         self.bodies: list[Body] = []
         self.constraints: list = []
         self.forces: list = []
+        # Set to False to force the object-by-object reference implementation
+        # of the constraint equations (used to test and to time the fast path).
+        self.use_compiled = True
+        self._compiled = None
+        self._compiled_for: tuple | None = None
+        self._mass_vector = None
 
     # ---- building -------------------------------------------------------
     def add_body(self, body: Body) -> Body:
@@ -149,18 +155,51 @@ class Model:
     def mass_vector(self) -> np.ndarray:
         """Diagonal of the mass matrix: [m_0, m_0, J_0, m_1, m_1, J_1, ...].
         It is constant because the coordinates are centre-of-mass coordinates."""
-        return np.concatenate([[b.mass, b.mass, b.inertia] for b in self.bodies])
+        if self._mass_vector is None or self._mass_vector.size != self.n_coords:
+            self._mass_vector = np.concatenate([[b.mass, b.mass, b.inertia] for b in self.bodies])
+        return self._mass_vector
+
+    def _fast(self):
+        """The vectorized evaluator for the current constraint list, or None
+        if it is switched off or a constraint type is not supported by it."""
+        state = (self.use_compiled, len(self.bodies), *self.constraints)
+        current = self._compiled_for
+        if current is None or len(current) != len(state) or any(a is not b for a, b in zip(current, state)):
+            from .compiled import CompiledConstraints  # here to avoid a circular import
+
+            usable = self.use_compiled and CompiledConstraints.supports(self.constraints)
+            self._compiled = CompiledConstraints(self.constraints, self.n_coords) if usable else None
+            self._compiled_for = state
+        return self._compiled
 
     def residual(self, q: np.ndarray, extra: tuple = ()) -> np.ndarray:
-        parts = [c.residual(q) for c in (*self.constraints, *extra)]
+        fast = self._fast()
+        own = [fast.residual(q)] if fast else [c.residual(q) for c in self.constraints]
+        parts = own + [c.residual(q) for c in extra]
+        if len(parts) == 1:
+            return parts[0]
         return np.concatenate(parts) if parts else np.zeros(0)
 
     def jacobian(self, q: np.ndarray, extra: tuple = ()) -> np.ndarray:
-        parts = [c.jacobian(q) for c in (*self.constraints, *extra)]
+        fast = self._fast()
+        own = [fast.jacobian(q)] if fast else [c.jacobian(q) for c in self.constraints]
+        parts = own + [c.jacobian(q) for c in extra]
+        if len(parts) == 1:
+            return parts[0]
         return np.vstack(parts) if parts else np.zeros((0, q.size))
+
+    def constraint_terms(self, q: np.ndarray, v: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """(residual, jacobian, gamma) together; cheaper than three separate calls."""
+        fast = self._fast()
+        if fast:
+            return fast.evaluate(q, v)
+        return self.residual(q), self.jacobian(q), self.gamma(q, v)
 
     def gamma(self, q: np.ndarray, v: np.ndarray) -> np.ndarray:
         """Right-hand side of the acceleration constraint: Phi_q @ a = gamma."""
+        fast = self._fast()
+        if fast:
+            return fast.gamma(q, v)
         parts = [c.gamma(q, v) for c in self.constraints]
         return np.concatenate(parts) if parts else np.zeros(0)
 

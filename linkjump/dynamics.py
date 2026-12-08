@@ -51,12 +51,12 @@ def accelerations(
     """Return (a, lam): coordinate accelerations and Lagrange multipliers."""
     mass = model.mass_vector()
     applied = model.applied_force(q, v, t)
-    jac = model.jacobian(q)
+    residual, jac, gamma = model.constraint_terms(q, v)
     if jac.shape[0] == 0:
         return applied / mass, np.zeros(0)
 
     alpha, beta = stabilization
-    rhs = model.gamma(q, v) - 2.0 * alpha * (jac @ v) - beta**2 * model.residual(q)
+    rhs = gamma - 2.0 * alpha * (jac @ v) - beta**2 * residual
     jac_minv = jac / mass  # Phi_q M^-1
     lam = np.linalg.solve(jac_minv @ jac.T, jac_minv @ applied - rhs)
     return (applied - jac.T @ lam) / mass, lam
