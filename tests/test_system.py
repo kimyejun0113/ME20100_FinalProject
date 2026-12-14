@@ -26,10 +26,12 @@ def test_F1_F5_pipeline_writes_all_result_files(quick_run):
     output, summary = quick_run
     for name in ("summary.json", "summary.md", "jump.gif", "designs/single_link.json",
                  "figures/designs.png", "figures/comparison.png", "figures/motor.png",
-                 "figures/forces.png", "figures/convergence.png"):
+                 "figures/forces.png", "figures/convergence.png", "figures/theory.png",
+                 "figures/leverage.png"):
         assert (output / name).stat().st_size > 0, name
     assert [r["name"] for r in summary["records"]] == [
-        "single_link", "single_link_initial", "single_link_spring"]
+        "single_link", "single_link_initial", "single_link_spring", "single_link_x1.5"]
+    assert "## 4. Size of the leg" in (output / "summary.md").read_text(encoding="utf-8")
 
 
 def test_F3_optimized_designs_are_feasible_and_improve_on_the_first_feasible_one(quick_run):

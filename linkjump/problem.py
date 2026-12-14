@@ -50,9 +50,12 @@ class DesignProblem:
     def __init__(self, topology: str, objective: str = "jump", spring: bool = False,
                  params: LegParameters = LegParameters(),
                  limits: DesignLimits = DesignLimits(),
-                 rtol: float = 1e-8, fixed: dict | None = None) -> None:
+                 rtol: float = 1e-8, fixed: dict | None = None,
+                 size_scale: float = 1.0) -> None:
         """`fixed` holds design variables that are given a value and taken out
-        of the search, e.g. to make a two-variable problem for a grid search."""
+        of the search, e.g. to make a two-variable problem for a grid search.
+        `size_scale` stretches the ranges of all lengths (use it together with
+        a box scaled by the same factor in `limits`)."""
         if objective not in OBJECTIVES:
             raise ValueError(f"objective must be one of {OBJECTIVES}")
         self.topology = topology
@@ -62,7 +65,8 @@ class DesignProblem:
         self.limits = limits
         self.rtol = rtol
         self.fixed = dict(fixed or {})
-        all_variables = design_variables(topology, spring)
+        self.size_scale = size_scale
+        all_variables = design_variables(topology, spring, size_scale)
         unknown = set(self.fixed) - {v.name for v in all_variables}
         if unknown:
             raise KeyError(f"cannot fix unknown variables: {sorted(unknown)}")

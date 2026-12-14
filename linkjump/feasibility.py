@@ -16,6 +16,11 @@ follow from an infeasible design towards the feasible region.
     C7 torque        the motor can hold the leg still at every pose of the
                      stroke (so it can crouch slowly and wind up the spring
                      on its own) and can start the motion from the crouch
+
+Next to the violations, `margins` says how much room a design has left before
+each limit, on the same scale (positive: room left, negative: violated). A
+limit with a margin close to zero is *active*: it is what stops the optimizer
+from going further, and relaxing it is what would improve the design.
 """
 
 from __future__ import annotations
@@ -42,9 +47,13 @@ class DesignLimits:
     exempt: tuple[str, ...] = ()           # names of checks to skip
 
 
+ACTIVE_MARGIN = 0.02   # a limit with less room than this (2 %) counts as active
+
+
 @dataclass
 class Feasibility:
     violations: dict[str, float] = field(default_factory=dict)
+    margins: dict[str, float] = field(default_factory=dict)
     sweep: StrokeSweep | None = None
     holding_torque: float | None = None        # N m at the start pose, drive direction
     max_holding_torque: float | None = None    # N m, largest magnitude over the stroke
@@ -59,6 +68,10 @@ class Feasibility:
 
     def reasons(self) -> list[str]:
         return [name for name, value in self.violations.items() if value > 0.0]
+
+    def active(self, threshold: float = ACTIVE_MARGIN) -> list[str]:
+        """Limits the design touches (margin below `threshold`)."""
+        return [name for name, value in self.margins.items() if value < threshold]
 
 
 def holding_torque(leg: Leg) -> float:
@@ -100,43 +113,51 @@ def check_design(leg: Leg, limits: DesignLimits = DesignLimits(),
     result = Feasibility()
     violations = result.violations
 
+    margins = result.margins
+
+    def limit(name: str, margin: float) -> None:
+        margins[name] = float(margin)
+        violations[name] = max(0.0, -float(margin))
+
     travel = abs(leg.crank_end - leg.crank_start)
-    violations["C0_travel"] = max(0.0, limits.min_crank_travel - travel) / limits.min_crank_travel
+    limit("C0_travel", (travel - limits.min_crank_travel) / limits.min_crank_travel)
     if violations["C0_travel"] > 0.0:
         return _apply_exemptions(result, limits)
 
     sweep = sweep_stroke(leg, n_steps)
     result.sweep = sweep
     violations["C1_assembly"] = 1.0 - sweep.n_reached / n_steps
+    margins["C1_assembly"] = -violations["C1_assembly"] if not sweep.completed else 1.0
     if not sweep.completed:
         return _apply_exemptions(result, limits)
 
     sine_limit = np.sin(np.radians(limits.transmission_min_deg))
     worst_sine = np.min(sweep.transmission_sine, initial=1.0)
-    violations["C2_transmission"] = max(0.0, sine_limit - worst_sine) / sine_limit
+    limit("C2_transmission", (worst_sine - sine_limit) / sine_limit)
 
     x_min, x_max, y_min, y_max = limits.box
     x, y = sweep.joints[..., 0], sweep.joints[..., 1]
-    outside = max(np.max(x_min - x), np.max(x - x_max), np.max(y_min - y), np.max(y - y_max), 0.0)
-    violations["C3_box"] = outside / (y_max - y_min)
+    outside = max(np.max(x_min - x), np.max(x - x_max), np.max(y_min - y), np.max(y - y_max))
+    limit("C3_box", -outside / (y_max - y_min))
 
     rise = sweep.trunk_height[-1] - sweep.trunk_height[0]
     slide = np.ptp(sweep.foot_x)
-    violations["C4_foot_slide"] = max(0.0, slide - limits.slide_ratio * max(rise, 0.0)) / limits.min_stroke
+    limit("C4_foot_slide", (limits.slide_ratio * max(rise, 0.0) - slide) / limits.min_stroke)
 
-    violations["C5_extension"] = (
-        max(0.0, limits.min_stroke - rise) / limits.min_stroke
-        + max(0.0, limits.min_leverage - np.min(sweep.leverage)) / limits.min_leverage
-    )
+    stroke_margin = (rise - limits.min_stroke) / limits.min_stroke
+    leverage_margin = (np.min(sweep.leverage) - limits.min_leverage) / limits.min_leverage
+    violations["C5_extension"] = max(0.0, -stroke_margin) + max(0.0, -leverage_margin)
+    margins["C5_extension"] = float(min(stroke_margin, leverage_margin))
 
-    lowest = np.min(y + sweep.trunk_height[:, None])
-    violations["C6_ground"] = max(0.0, -lowest - 1e-9) / (y_max - y_min)
+    # The foot (last joint) is on the ground by construction; check the others.
+    lowest = np.min(y[:, :-1] + sweep.trunk_height[:, None], initial=np.inf)
+    limit("C6_ground", min(lowest + 1e-9, y_max - y_min) / (y_max - y_min))
 
     torque = holding_torque_profile(leg, sweep)
     result.holding_torque = float(torque[0])
     result.max_holding_torque = float(np.max(np.abs(torque)))
     stall = leg.params.stall_torque
-    violations["C7_torque"] = max(0.0, result.max_holding_torque - stall) / stall
+    limit("C7_torque", (stall - result.max_holding_torque) / stall)
     if result.holding_torque >= stall:  # exactly balanced also cannot start
         violations["C7_torque"] = max(violations["C7_torque"], 1e-6)
 
@@ -147,4 +168,5 @@ def _apply_exemptions(result: Feasibility, limits: DesignLimits) -> Feasibility:
     for name in limits.exempt:
         if name in result.violations:
             result.violations[name] = 0.0
+        result.margins.pop(name, None)
     return result

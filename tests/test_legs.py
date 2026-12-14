@@ -118,6 +118,15 @@ def test_design_variable_lists():
     assert len(design_variables("fourbar", spring=True)) == 12
 
 
+def test_size_scale_stretches_only_lengths():
+    base = {v.name: v for v in design_variables("fourbar", spring=True)}
+    large = {v.name: v for v in design_variables("fourbar", spring=True, size_scale=1.5)}
+    assert large["coupler_length"].high == pytest.approx(1.5 * base["coupler_length"].high)
+    assert large["rocker_pivot_y"].low == pytest.approx(1.5 * base["rocker_pivot_y"].low)
+    for name in ("crank_start", "crank_travel", "branch", "spring_stiffness", "spring_preload"):
+        assert large[name] == base[name]
+
+
 def test_bad_requests_are_rejected():
     with pytest.raises(KeyError):
         build_leg("eightbar", FOURBAR)

@@ -141,3 +141,26 @@ def test_violation_grows_with_distance_from_the_limit():
         return check_design(build_leg("single_link", SINGLE_LINK), limits).violations["C4_foot_slide"]
 
     assert slide_violation(0.05) > slide_violation(0.5) > 0.0
+
+
+# ---- margins (how much room is left before each limit) ---------------------
+def test_margins_of_a_feasible_design_are_positive():
+    result = check_design(build_leg("fourbar", FOURBAR), LIMITS)
+    assert result.ok
+    assert set(result.margins) >= {"C0_travel", "C2_transmission", "C3_box", "C4_foot_slide",
+                                   "C5_extension", "C6_ground", "C7_torque"}
+    assert all(value >= 0.0 for value in result.margins.values())
+
+
+def test_margin_reaches_zero_exactly_at_the_limit():
+    """Set the transmission limit to the design's own worst angle: the margin
+    becomes zero and the limit is reported as active, but not violated."""
+    leg = build_leg("fourbar", FOURBAR)
+    sweep = sweep_stroke(leg)
+    worst = np.degrees(np.arcsin(np.min(sweep.transmission_sine)))
+    at_limit = check_design(leg, dataclasses.replace(LIMITS, transmission_min_deg=worst))
+    assert at_limit.margins["C2_transmission"] == pytest.approx(0.0, abs=1e-9)
+    assert "C2_transmission" in at_limit.active()
+    beyond = check_design(leg, dataclasses.replace(LIMITS, transmission_min_deg=worst + 5.0))
+    assert beyond.violations["C2_transmission"] == pytest.approx(-beyond.margins["C2_transmission"])
+    assert beyond.violations["C2_transmission"] > 0.0

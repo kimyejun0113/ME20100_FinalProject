@@ -1,5 +1,5 @@
 {
-  "description": "Full design study: which leg mechanism jumps highest with the same motor.",
+  "description": "Full design study: how should the leg linkage of a small jumping robot be shaped, how close does it get to the theoretical best, and what limits it.",
   "parameters": {
     "trunk_mass": 1.0,
     "trunk_inertia": 0.01,
@@ -32,7 +32,9 @@
     "seeds": [
       0,
       1,
-      2
+      2,
+      3,
+      4
     ]
   },
   "cases": [
@@ -51,15 +53,20 @@
       "name": "fourbar",
       "label": "Four-bar, max jump",
       "topology": "fourbar",
-      "objective": "jump",
-      "keep_first_feasible": "fourbar_initial",
-      "first_feasible_label": "Four-bar, first feasible"
+      "objective": "jump"
     },
     {
       "name": "fourbar_force",
       "label": "Four-bar, max force",
       "topology": "fourbar",
       "objective": "force"
+    },
+    {
+      "name": "sixbar",
+      "label": "Six-bar, max jump",
+      "topology": "sixbar",
+      "objective": "jump",
+      "max_generations": 1000
     },
     {
       "name": "fourbar_spring",
@@ -69,11 +76,56 @@
       "spring": true
     },
     {
-      "name": "sixbar",
-      "label": "Six-bar, max jump",
-      "topology": "sixbar",
+      "name": "fourbar_size_0p5",
+      "label": "Four-bar, size x0.5",
+      "topology": "fourbar",
       "objective": "jump",
-      "max_generations": 1000
+      "group": "size_sweep",
+      "size_scale": 0.5,
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "name": "fourbar_size_0p75",
+      "label": "Four-bar, size x0.75",
+      "topology": "fourbar",
+      "objective": "jump",
+      "group": "size_sweep",
+      "size_scale": 0.75,
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "name": "fourbar_size_1p25",
+      "label": "Four-bar, size x1.25",
+      "topology": "fourbar",
+      "objective": "jump",
+      "group": "size_sweep",
+      "size_scale": 1.25,
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "name": "fourbar_size_1p5",
+      "label": "Four-bar, size x1.5",
+      "topology": "fourbar",
+      "objective": "jump",
+      "group": "size_sweep",
+      "size_scale": 1.5,
+      "seeds": [
+        0,
+        1,
+        2
+      ]
     }
   ]
 }

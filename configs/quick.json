@@ -57,6 +57,18 @@
         "C3_box",
         "C4_foot_slide"
       ]
+    },
+    {
+      "name": "single_link_x1.5",
+      "label": "Single link, size x1.5",
+      "topology": "single_link",
+      "objective": "jump",
+      "exempt": [
+        "C3_box",
+        "C4_foot_slide"
+      ],
+      "group": "size_sweep",
+      "size_scale": 1.5
     }
   ]
 }

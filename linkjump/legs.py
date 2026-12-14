@@ -56,6 +56,12 @@ class Variable:
     low: float
     high: float
     integer: bool = False
+    length: bool = False     # a length or position: its range scales with the size of the leg
+
+    def scaled(self, factor: float) -> "Variable":
+        if not self.length:
+            return self
+        return Variable(self.name, self.low * factor, self.high * factor, self.integer, True)
 
 
 @dataclass
@@ -257,21 +263,28 @@ def _branch_sign(value: float) -> int:
 
 
 # ---- registry --------------------------------------------------------------
+# Ranges for the reference size (the 0.15 m x 0.30 m box in configs/default.json).
+# Lengths and positions scale with `size_scale` (see design_variables).
+# Positions of pivots on the trunk are limited to the box itself; link lengths
+# to at most the box height; points on links (foot, attachment) to the same.
+def _length(name: str, low: float = 0.02, high: float = 0.25) -> Variable:
+    return Variable(name, low, high, length=True)
+
+
 _STROKE = (Variable("crank_start", -np.pi, np.pi), Variable("crank_travel", -3.0, 3.0))
-_LENGTH = (0.02, 0.25)
 _FOURBAR = (
-    Variable("crank_length", *_LENGTH),
-    Variable("coupler_length", *_LENGTH),
-    Variable("rocker_length", *_LENGTH),
-    Variable("rocker_pivot_x", -0.075, 0.075),
-    Variable("rocker_pivot_y", -0.25, 0.05),
+    _length("crank_length"),
+    _length("coupler_length"),
+    _length("rocker_length"),
+    _length("rocker_pivot_x", -0.075, 0.075),
+    _length("rocker_pivot_y", -0.25, 0.05),
     Variable("branch", 0, 1, integer=True),
 )
-_FOOT = (Variable("foot_x", -0.25, 0.25), Variable("foot_y", -0.25, 0.25))
+_FOOT = (_length("foot_x", -0.25, 0.25), _length("foot_y", -0.25, 0.25))
 
 SPRING_VARIABLES = (
-    Variable("spring_stiffness", 0.0, 5.0),   # N m / rad
-    Variable("spring_preload", 0.0, 3.0),     # rad of wind-up at the start pose
+    Variable("spring_stiffness", 0.0, 5.0),        # N m / rad
+    Variable("spring_preload", 0.0, 2 * np.pi),    # rad of wind-up at the start pose (up to one turn)
 )
 
 
@@ -283,24 +296,29 @@ class Topology:
 
 
 TOPOLOGIES = {
-    "single_link": Topology("single_link", (Variable("crank_length", *_LENGTH), *_STROKE),
+    "single_link": Topology("single_link", (_length("crank_length"), *_STROKE),
                             _build_single_link),
     "fourbar": Topology("fourbar", (*_FOURBAR, *_FOOT, *_STROKE), _build_fourbar),
     "sixbar": Topology(
         "sixbar",
         (*_FOURBAR,
-         Variable("attach_x", -0.25, 0.25), Variable("attach_y", -0.25, 0.25),
-         Variable("shank_length", *_LENGTH), Variable("link6_length", *_LENGTH),
-         Variable("link6_pivot_x", -0.075, 0.075), Variable("link6_pivot_y", -0.25, 0.05),
+         _length("attach_x", -0.25, 0.25), _length("attach_y", -0.25, 0.25),
+         _length("shank_length"), _length("link6_length"),
+         _length("link6_pivot_x", -0.075, 0.075), _length("link6_pivot_y", -0.25, 0.05),
          Variable("branch_2", 0, 1, integer=True),
          *_FOOT, *_STROKE),
         _build_sixbar),
 }
 
 
-def design_variables(topology: str, spring: bool = False) -> tuple[Variable, ...]:
+def design_variables(topology: str, spring: bool = False,
+                     size_scale: float = 1.0) -> tuple[Variable, ...]:
+    """Design variables of a topology with their search ranges. `size_scale`
+    stretches every length range, for legs of another size (with a box
+    scaled by the same factor)."""
     variables = TOPOLOGIES[topology].variables
-    return (*variables, *SPRING_VARIABLES) if spring else variables
+    variables = (*variables, *SPRING_VARIABLES) if spring else variables
+    return tuple(v.scaled(size_scale) for v in variables)
 
 
 def build_leg(topology: str, values: dict, params: LegParameters = LegParameters()) -> Leg:
