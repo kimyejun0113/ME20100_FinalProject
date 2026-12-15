@@ -30,8 +30,27 @@ def test_F1_F5_pipeline_writes_all_result_files(quick_run):
                  "figures/leverage.png"):
         assert (output / name).stat().st_size > 0, name
     assert [r["name"] for r in summary["records"]] == [
-        "single_link", "single_link_initial", "single_link_spring", "single_link_x1.5"]
-    assert "## 4. Size of the leg" in (output / "summary.md").read_text(encoding="utf-8")
+        "single_link", "single_link_initial", "single_link_spring", "single_link_x1.5",
+        "single_link_travel"]
+    markdown = (output / "summary.md").read_text(encoding="utf-8")
+    for heading in ("## 4. Size of the leg", "## 5. Design limits", "## 6. Motor model",
+                    "## 7. Manufacturing errors", "## 8. Verification"):
+        assert heading in markdown, heading
+    records = {record["name"]: record for record in summary["records"]}
+    assert records["single_link"]["robustness"]["samples"] == 8
+    assert "robustness" not in records["single_link_spring"]
+
+
+def test_case_overrides_reach_the_saved_design_and_its_re_simulation(quick_run):
+    """A case's own limits and parameters are stored with its design, so the
+    design file alone reproduces it (here: a braking motor, a longer travel)."""
+    _, summary = quick_run
+    record = {r["name"]: r for r in summary["records"]}["single_link_travel"]
+    assert record["limits"] == {"min_crank_travel": 0.5}
+    evaluation = evaluate_record(summary["config"], record)
+    assert evaluation.leg.params.motor_brakes
+    assert abs(evaluation.leg.crank_end - evaluation.leg.crank_start) >= 0.5
+    assert evaluation.jump.height == pytest.approx(record["metrics"]["height"], rel=1e-9)
 
 
 def test_F3_optimized_designs_are_feasible_and_improve_on_the_first_feasible_one(quick_run):

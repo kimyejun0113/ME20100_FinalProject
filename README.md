@@ -17,9 +17,17 @@ KAIST ME20100 (Programming for Mechanical Engineering Problem Solving), Fall 202
   that the motor spins at its no-load speed, where it has no torque left.
 * **A larger leg helps little.** At half the size the jump drops to 38.6 mm;
   at 1.5 times the size it is 44.0 mm.
-* **A spring changes the answer: 378 mm.** The motor winds up a torsion spring
-  slowly before the jump. The jump is then set by how much spring the motor
-  can hold, not by the linkage.
+* **A spring changes the answer: 292 to 378 mm**, if the drive is designed for
+  it. The motor winds up a torsion spring slowly before the jump. With a motor
+  that can free-wheel (an overrunning clutch) the best design jumps 378 mm; on
+  a DC motor that brakes above its no-load speed that same design jumps only
+  21 mm, while a design made for the braking motor jumps 292 mm.
+* **The design rules cost little, manufacturing errors cost nothing in height
+  but break the rules.** Tightening the transmission angle rule from 30 to
+  35 deg costs 0.2 mm. With +-0.5 mm and +-1 deg errors the jump changes by
+  less than 1.5 %, but 80 % of the built optimal four-bars break a design rule
+  (the transmission angle by up to 7 deg). Designed for 35 deg, no built leg
+  goes below 30 deg.
 
 ## 1. Problem
 
@@ -121,8 +129,11 @@ For every case (`results/`):
   the robot takes off when the ground force drops to zero or the crank reaches
   the end of its travel.
 * Motor torque = stall torque x (1 - speed / no-load speed), clipped to
-  [0, stall torque]: above the no-load speed the motor free-wheels. No rotor
-  inertia, no friction.
+  [0, stall torque]: above the no-load speed the motor free-wheels, as with an
+  overrunning clutch between motor and crank. With `motor_brakes` the clip is
+  [-stall torque, stall torque] instead: a DC motor that stays connected
+  brakes as a generator above its no-load speed (used in 6.5 to test this
+  assumption). No rotor inertia, no friction.
 * Optional torsion spring in parallel with the motor. The motor winds it up
   slowly before the jump and must be able to hold it at every pose (C7).
 * **Jump height = rise of the centre of mass after take-off** = how far the foot
@@ -232,6 +243,7 @@ configs/*.json
      |          |
      |          v
      +--> theory.py       point-mass yardsticks (independent of the engine)
+     +--> robustness.py   manufacturing errors (Monte Carlo, sensitivities)
                 |
                 v
       ------------------ engine (knows nothing about legs) ------------------
@@ -258,9 +270,10 @@ configs/*.json
 | `feasibility.py` | Limits C0 to C7, each as a graded violation, and the margin left before each one (active limits). |
 | `jump.py` | One jump: stance simulation until take-off, jump height. |
 | `theory.py` | Point-mass yardsticks: power limit, ideal transmission, best constant ratio (section 2). |
+| `robustness.py` | Manufacturing errors: Monte Carlo over built legs, sensitivity of the jump height to each dimension (section 6.7). |
 | `problem.py` | Design vector to cost: penalties for infeasible designs, objective for feasible ones. |
 | `optimize.py` | Differential evolution wrapper, grid search. |
-| `study.py` | Run all cases of a configuration (including the size sweep), compare with the theory, save results. Command-line entry point. |
+| `study.py` | Run all cases of a configuration (including the size and limit sweeps), compare with the theory, check the motor model and manufacturing errors, save results. Command-line entry point. |
 | `plots.py`, `animate.py` | Figures and animation from saved designs. |
 
 ### Why these methods
@@ -276,6 +289,8 @@ configs/*.json
 | Smallest static force over the stroke as "strongest" | The static force at one pose has no maximum: it grows without bound near a toggle position. The smallest force over the stroke is bounded and is what a designer would guarantee. |
 | Point-mass theory as a yardstick | An optimizer always returns *something*; without a bound nobody knows whether it is good. The theory gives the best any leg could do for the same stroke, so the remaining gap is measurable. |
 | Several random seeds per case | Differential evolution is stochastic. If independent runs end at the same height, the result is a real optimum; if not, it is reported as "best found". |
+| Re-optimizing with one limit changed | The price of a limit would be its Lagrange multiplier, but the limits are not smooth (minimum over the stroke, integer branches) and differential evolution gives no multipliers. Optimizing again measures the price directly. |
+| Monte Carlo for manufacturing errors | At an optimum on its limits, errors act very non-linearly on feasibility (a limit is broken or not). Sampling 200 built legs gives the share that stays within the limits; finite differences give which dimension matters most. 200 samples give the share to about +-3 %. |
 
 ## 4. How to run
 
@@ -285,7 +300,7 @@ Python 3.10 or newer.
 pip install -r requirements.txt
 ```
 
-Run the tests (about 4 minutes; add `-m "not slow"` to skip the long ones):
+Run the tests (about 2 minutes; add `-m "not slow"` to skip the long ones):
 
 ```
 pytest
@@ -310,6 +325,13 @@ Redraw the figures from the saved designs without optimizing again (add
 python -m linkjump.study --figures-only
 ```
 
+Optimize only some cases of a configuration and merge them into results that
+already exist (the time of replaced cases is taken out of the total):
+
+```
+python -m linkjump.study --cases fourbar_transmission_35,fourbar_slide_5
+```
+
 Profile one design evaluation:
 
 ```
@@ -329,7 +351,7 @@ print(jump.height, jump.takeoff_velocity, jump.end_reason)
 
 ## 5. Testing and validation
 
-`pytest` runs 130 tests in about 4 minutes. They are organized in three levels.
+`pytest` runs 142 tests in about 2 minutes. They are organized in three levels.
 
 ### Unit tests: one component, known answer
 
@@ -347,6 +369,9 @@ print(jump.height, jump.takeoff_velocity, jump.end_reason)
 | `test_legs.py` | size scaling of the search ranges | only lengths and positions are scaled |
 | `test_optimize.py` | cost tiers | feasible < 0 < 1 <= limit broken < 10 <= jams < 20 <= cannot be built |
 | `test_compiled.py` | vectorized constraint code against the reference code | identical to 1e-13 at random states |
+| `test_forces.py` | braking motor above the no-load speed | -Ts/2 at 1.5 w0, -Ts beyond 2 w0; a wheel spun to 3 w0 slows to w0 (free-wheeling: keeps 3 w0) |
+| `test_robustness.py` | manufacturing-error analysis | zero tolerance reproduces the design; same seed, same samples; sensitivity predicts a 0.3 mm change to 5 %; exceeded limits in deg, mm, N m |
+| `test_robustness.py` | per-case overrides of limits and parameters | only the named value changes; the box still scales with the size |
 
 ### Integration tests: components working together
 
@@ -379,6 +404,7 @@ and closed-form geometry, and shares no code with the simulator.
 | F1, F5, F6 | run `configs/quick.json` (including a size-sweep case) through the command-line entry point | designs, summary with all tables, seven figures and the animation are written |
 | F2 | limits that no design can meet | run ends normally, reports "no feasible design" and the limit |
 | F3 | optimized design against the first feasible design of the same run | feasible and not lower |
+| F1 | a case with its own limit and a braking motor | both are stored with the design and reproduced when it is simulated again |
 | P2 | energy balance of every reported design | error / motor work < 1e-4 |
 | P3 | run the same configuration twice, with 4 and with 2 processes | same design, same height |
 | P4 | reload a saved design file and simulate it again | same height; < 0.1 % change at another tolerance |
@@ -426,7 +452,8 @@ own stroke (the rise of the centre of mass while the foot pushes).
 
 **1. The optimized four-bar and six-bar are within 1 % of the best possible
 transmission.** No leg of any kind can do more than the ideal transmission
-over the same stroke, and these two reach 99.8 % and 99.2 % of it. The
+over the same stroke (up to a few hundredths of a percent, see section 9), and
+these two reach 99.8 % and 99.2 % of it. The
 leverage figure shows why: their leverage starts near zero (a large force at
 rest), rises steeply, and levels off near 90 mm/rad, the curve that the theory
 prescribes (dashed). The optimizer was asked only for jump height; it found
@@ -491,7 +518,8 @@ section 1.5; the full list is in `results/summary.md`, section 3.)
 
 These limits are design decisions (section 1.2). For example the 30 deg
 transmission angle is a common rule of thumb; a designer who accepts 25 deg
-would get a slightly longer stroke.
+gets a 4 mm longer stroke and 0.1 mm more jump (6.6 measures every limit's
+price this way).
 
 ### 6.5 What would change the answer? (question 4)
 
@@ -517,31 +545,107 @@ all length ranges scaled by 0.5 to 1.5:
 * For this motor and body, the 150 mm x 300 mm box is enough; a larger leg is
   not worth its size.
 
-**A spring.** With a torsion spring in parallel with the motor, the same
-four-bar topology jumps 377.7 mm, 8.6 times higher.
+**A spring.** A torsion spring in parallel with the motor is wound up slowly by
+the motor before the jump (limit C7 guarantees that the motor, helped by the
+robot's weight, can hold every pose) and released at once. How much it gives
+depends on the motor model, so the spring case was optimized twice:
 
-| Spring energy at the crouch | Left at take-off | Released | Motor work | Kinetic energy at take-off |
-|---|---|---|---|---|
-| 6.41 J | 1.95 J | 4.46 J | 0.002 J | 3.81 J |
+| | Optimized for a free-wheeling motor | Optimized for a braking motor |
+|---|---|---|
+| Jump with a free-wheeling motor | **377.7 mm** | 313.6 mm |
+| Jump with a braking motor | 20.6 mm | **291.6 mm** |
+| Push time | 25 ms | 127 ms |
+| Highest crank speed | 252 rad/s | 24.8 rad/s |
+| Spring energy at the crouch / released | 6.41 J / 4.46 J | 9.04 J / 4.32 J |
+| Motor work during the push | 0.002 J | 0.37 J |
+| Kinetic energy at take-off | 3.81 J | 2.99 J |
+| Active limits | holding torque, foot slide, ground | holding torque, box, ground |
 
-* The motor winds the spring up slowly before the jump (limit C7 guarantees it
-  can hold every pose). During the jump the spring releases 4.46 J in 25 ms,
-  an average of 180 W from a 10 W motor.
-* The motor contributes almost nothing during the jump (0.002 J): within a few
-  milliseconds the spring drives the crank faster than the no-load speed (up to
-  250 rad/s), where the motor gives no torque. The robot has become a
-  catapult that the motor cocks.
-* What limits it: the motor must hold the wound spring (C7 active: 1.99 of
-  2.0 N m), and the wind-up is at its upper bound of one turn (6.25 of
-  6.28 rad). A spring held by a torque of at most Ts over a wind-up angle
-  theta stores at most about Ts theta / 2 = 2 x 2 pi / 2 = 6.3 J; the design
-  stores 6.41 J (slightly more because the robot's weight helps to hold the
-  crouch). So the spring jump is set by the holding torque and the allowed
-  wind-up, not by the linkage.
+* **A spring multiplies the jump by 7 to 9.** Both designs release about 4.4 J
+  in a fraction of a second, an average of 34 to 180 W from a 10 W motor: the
+  spring removes the power limit, because the energy is stored beforehand.
+* **The free-wheeling design is a catapult.** The spring spins the crank up to
+  252 rad/s in 25 ms; the motor gives no torque above 20 rad/s and does almost
+  no work (0.002 J). This works only if the motor can free-wheel, for example
+  through an overrunning clutch between gearbox and crank.
+* **The same design on a DC motor that stays connected jumps 21 mm.** Above its
+  no-load speed such a motor brakes as a generator (section 1.4), and at
+  252 rad/s it absorbs almost all of the spring's energy. One modelling
+  assumption decides between the best and nearly the worst design of the study.
+* **Designed for a braking motor, the spring still gives 292 mm.** The
+  optimizer then releases the spring slowly (127 ms) through a larger
+  leverage, so that the crank stays near the no-load speed (up to 24.8 rad/s,
+  braking only in the last 35 ms; figure `motor.png`). This design is also
+  safe on a free-wheeling motor (314 mm). The design for the less favourable
+  model is the robust choice.
+* **What limits it:** the motor's holding torque (C7 active, 1.99 of 2.0 N m in
+  both designs). The free-wheeling design also has its wind-up at the upper
+  bound of one turn (6.25 of 6.28 rad). The linkage is not what limits it.
 * The time to wind up the spring is not counted: at 10 W it takes at least
-  0.64 s.
+  0.6 to 0.9 s.
 
-### 6.6 How far the optimized designs can be trusted
+### 6.6 What do the design limits cost?
+
+The limits of section 1.5 are design rules, not laws of nature. To see what
+each one costs, the four-bar was optimized again with one limit changed (three
+seeds each):
+
+![limits](results/figures/limits.png)
+
+| Changed limit | Jump [mm] | Stroke [mm] | Jump / ideal | Active limits |
+|---|---|---|---|---|
+| none (transmission >= 30 deg, slide <= 10 %) | 43.9 | 162.0 | 99.8 % | transmission angle, box, ground |
+| transmission angle >= 20 deg | 44.1 | 172.0 | 99.2 % | transmission angle, box, ground |
+| transmission angle >= 25 deg | 44.0 | 166.4 | 99.7 % | transmission angle, box, ground |
+| transmission angle >= 35 deg | 43.7 | 159.1 | 100.0 % | box, ground |
+| transmission angle >= 40 deg | 43.5 | 156.1 | 100.0 % | transmission angle, box, ground |
+| foot slide <= 5 % | 43.1 | 148.5 | 99.5 % | box, foot slide, ground |
+| foot slide <= 20 % | 43.9 | 162.9 | 99.7 % | transmission angle, box, ground |
+
+* **The transmission angle rule is cheap.** From 20 deg to 40 deg the jump
+  changes by only 0.6 mm (1.4 %): a stricter rule shortens the stroke a little
+  (172 to 156 mm), and section 2 says that a few millimetres of stroke are
+  worth little at this length. Every design stays at 99 % or more of its ideal.
+* **The foot-slide rule matters only when it is strict.** At 5 % it costs
+  0.8 mm (2 %); at 20 % it gains nothing, because the slide is no longer active.
+* So the active limits of 6.4 stop the optimizer, but relaxing them would not
+  help much. What limits the jump is the motor power and, through the theory
+  curve, the stroke.
+
+### 6.7 Manufacturing errors
+
+An optimum that touches its limits is exactly on their boundary. To see what
+that means for a built leg, 200 copies of each design were simulated with
+every length off by up to +-0.5 mm and every angle (crank start, crank travel,
+spring wind-up) off by up to +-1 deg, uniformly and independently
+(`linkjump/robustness.py`). Every copy is checked against the limits of the
+stated problem (for the 35 and 40 deg designs: against the real 30 deg rule).
+
+![robustness](results/figures/robustness.png)
+
+| Design | Jump: mean +- std (nominal) | 5th percentile | Meet every limit | Limits broken (share of legs, worst case) |
+|---|---|---|---|---|
+| Four-bar, max jump | 43.9 +- 0.1 mm (43.9) | 43.7 mm | 20 % | transmission angle 59 %, 7.0 deg short; box 52 %, 0.45 mm; ground 44 %, 10.5 mm; foot slide 22 %, 2.7 mm |
+| Four-bar designed for >= 35 deg | 43.7 +- 0.1 mm (43.7) | 43.5 mm | 27 % | **transmission angle never**; box 44 %, 3.7 mm; ground 43 %, 4.9 mm; foot slide 38 %, 3.2 mm |
+| Six-bar, max jump | 42.7 +- 0.1 mm (42.7) | 42.5 mm | 29 % | box 21 %, 2.8 mm; foot slide 48 %, 6.9 mm; ground 47 %, 6.8 mm |
+| Four-bar + spring (free-wheeling) | 377.8 +- 1.3 mm (377.7) | 375.5 mm | 48 % | foot slide 48 %, 1.2 mm; ground 3 %, 0.2 mm |
+| Four-bar + spring (braking) | 291.4 +- 1.4 mm (291.6) | 289.0 mm | 10 % | transmission angle 58 %, 6.0 deg; ground 46 %, 13.1 mm; holding torque 32 %, 0.07 N m |
+
+* **The jump height is robust.** No built leg jumps more than 1.5 % less than
+  its design, and the spread is about 0.3 % (std). The optimum is flat with
+  respect to the dimensions, as an optimum should be: the most sensitive
+  dimension of the four-bar, the crank length, changes the jump by 0.26 mm
+  per mm (`summary.md`, section 7).
+* **The design limits are not.** 80 % of the built optimal four-bars break at
+  least one limit, the transmission angle by up to 7 deg. The ground and box
+  violations are a few millimetres and can be fixed after building (start the
+  crank a degree later, check clearances); a transmission angle of 23 deg
+  instead of 30 deg cannot.
+* **A 5 deg safety margin removes the problem.** Designed for 35 deg, no built
+  leg goes below 30 deg, and the jump drops by only 0.2 mm (6.6). This is the
+  recommended design.
+
+### 6.8 How far the optimized designs can be trusted
 
 Differential evolution is random. Each case was therefore run with several
 seeds; the table gives every run.
@@ -553,28 +657,33 @@ seeds; the table gives every run.
 | Four-bar, max force | 101.5 / 102.5 / 102.6 / 102.6 / 102.2 N | 4 of 5 | 452 250 | 812 |
 | Six-bar, max jump | 36.69 / 42.59 / 42.69 / 42.50 / 41.66 mm | 3 of 5 | 1 533 825 | 2884 |
 | Four-bar + spring | 346.8 / 342.3 / 364.0 / 359.4 / 377.7 mm | 1 of 5 | 542 700 | 1284 |
+| Four-bar + spring, braking motor | 291.6 / 277.7 / 290.2 mm | 2 of 3 | 325 620 | 690 |
 | Four-bar x0.5 | 37.77 / 38.63 / 38.51 mm | 2 of 3 | 271 350 | 717 |
 | Four-bar x0.75 | 42.57 / 42.37 / 42.50 mm | 3 of 3 | 271 350 | 682 |
 | Four-bar x1.25 | 44.00 / 43.93 / 44.01 mm | 3 of 3 | 271 350 | 636 |
 | Four-bar x1.5 | 43.99 / 44.03 / 44.03 mm | 3 of 3 | 271 350 | 622 |
+| Four-bar, six changed limits (6.6) | all within 0.6 % of the best of their case | 3 of 3 each | 6 x 271 350 | 613 to 739 each |
 
 ![convergence](results/figures/convergence.png)
 
 * **Designs without a spring: optimal for their stroke, by two independent
   arguments.** Most runs end at the same height, and that height is within
-  1 % of the theory bound, which no design can exceed. So at most 0.2 %
-  (four-bar) to 0.8 % (six-bar) could still be gained for the same stroke.
+  1 % of the theory bound for the same stroke. So at most 0.2 % (four-bar)
+  to 0.8 % (six-bar) could still be gained for that stroke.
 * **Single runs do get stuck.** One four-bar run stopped at 33.0 mm and one
   six-bar run at 36.7 mm, in a local optimum. With one seed this would have
   gone unnoticed; with five it is visible and the best run is reported.
-* **The spring design is the best found, not a proven optimum.** The five runs
-  end between 342 mm and 378 mm (9 % apart). The conclusion does not depend on
-  it: every spring run jumps at least 7.8 times higher than the best design
-  without a spring, and all of them are limited by the same two limits.
+* **The spring designs are the best found, not proven optima.** The runs end
+  between 342 mm and 378 mm (free-wheeling) and between 278 mm and 292 mm
+  (braking). The conclusions do not depend on it: every spring run jumps at
+  least 6 times higher than the best design without a spring.
+* **The results are reproducible to the last digit.** Three cases were run a
+  second time (to measure their time without another job on the computer):
+  same seeds, same designs, same heights, bit for bit.
 * **The simulation itself is not the uncertain part.** For every reported
   design the height changes by at most 1e-5 % with a 100 times tighter
   integrator tolerance, and the energy balance closes to 6e-9 of the motor
-  work or better (`summary.md`, section 5).
+  work or better (`summary.md`, section 8).
 
 ## 7. Computation time and profiling
 
@@ -582,23 +691,26 @@ Measured on a PC with 18 logical CPU cores, Python 3.12, 16 worker processes.
 
 | | |
 |---|---|
-| Total time of the full study | 8810 s (2 h 27 min) |
-| Design evaluations | 4 104 180 |
-| Throughput | 466 evaluations per second |
-| Worker time per evaluation | 34 ms (16 x 8810 s / 4 104 180) |
-| Test suite | 130 tests, about 220 s |
+| Total time of the full study (16 cases) | 13 509 s (3 h 45 min) |
+| Design evaluations | 6 057 900 |
+| Throughput | 448 evaluations per second |
+| Worker time per evaluation | 36 ms (16 x 13 509 s / 6 057 900) |
+| Manufacturing-error analysis (7 designs x 200 legs) | 84 s |
+| Test suite | 142 tests, about 2 minutes |
 
 | Part of the study | Time [s] | Share |
 |---|---|---|
-| Six-bar (17 variables, population 255, 5 seeds) | 2884 | 33 % |
-| Size sweep (4 sizes x 3 seeds) | 2657 | 30 % |
-| Four-bar + spring | 1284 | 15 % |
-| Four-bar, max jump and max force | 1790 | 20 % |
-| Single link | 190 | 2 % |
+| Limit sweep (6 limits x 3 seeds) | 4004 | 30 % |
+| Six-bar (17 variables, population 255, 5 seeds) | 2884 | 21 % |
+| Size sweep (4 sizes x 3 seeds) | 2657 | 20 % |
+| Four-bar + spring, both motor models | 1974 | 15 % |
+| Four-bar, max jump and max force | 1790 | 13 % |
+| Single link | 190 | 1 % |
 
 The six-bar needs a larger population (15 per variable) and more generations;
-the five seeds multiply every case by five. Both are what makes the results
-trustworthy (6.6), so the time was spent on purpose.
+the several seeds multiply every case by three or five. Both are what makes the
+results trustworthy (6.8), so the time was spent on purpose. The sweeps were
+added later with `--cases`, without repeating the main cases.
 
 ### Profiling one design evaluation
 
@@ -652,8 +764,9 @@ unknowns), for example with compiled code. That was not needed.
 | C7: motor can hold the start pose | Motor can hold every pose of the stroke | Needed so that the motor can wind up the spring by itself. |
 | All designs obey the size box | The single link is exempt from the box and foot-slide limits | A single bar cannot satisfy them at all; it is kept as a reference only. |
 | Report the best design found | Compare every design with a point-mass theory bound and list its active limits | Without a yardstick a number like 43.9 mm cannot be judged. The bound shows how much is left (0.2 %) and the active limits show what stops the design. |
-| (not in the proposal) | Five random seeds per main case, agreement between them reported | A single random run can stop in a local optimum (it happened, 6.6). |
+| (not in the proposal) | Five random seeds per main case, agreement between them reported | A single random run can stop in a local optimum (it happened, 6.8). |
 | (not in the proposal) | Size sweep, box and length ranges scaled together | Answers whether a larger leg is worth it (6.5). |
+| (not in the proposal) | Limit sweep, motor-model check, manufacturing errors | An optimum is only as good as its assumptions. These three checks found that the transmission rule is cheap, that the spring result depends on the motor model (378 mm vs 21 mm), and that built legs break the rules unless the design keeps a margin. |
 
 ## 9. Limitations
 
@@ -661,12 +774,14 @@ unknowns), for example with compiled code. That was not needed.
   foot slip are not part of the problem.
 * The motor has no rotor inertia and no gearbox losses. With a real geared
   motor the reflected rotor inertia would matter in a 0.2 s push.
-* Above the no-load speed the motor free-wheels (zero torque). A real DC motor
-  driven faster than that brakes. This matters only for the spring design,
-  whose crank reaches 250 rad/s; its height is therefore an upper estimate.
-* The theory bound treats the robot as a point mass with a massless leg. The
-  links carry under 1 % of the energy, so the bound is not strict to the last
-  fraction of a percent, but no design exceeded it.
+* Two motor models were compared above the no-load speed (free-wheeling and
+  braking, 6.5). A real drive lies between them and depends on the motor
+  driver; it matters only for spring designs.
+* The theory bound treats the robot as a point mass with a massless leg, so it
+  is not strict to the last hundredths of a percent. The four-bar designed for
+  35 deg reaches 100.006 % of it: its links hold up to 0.011 J of kinetic
+  energy in the middle of the push and give 0.003 J of it back to the body
+  before take-off, which a point mass cannot do.
 * Links are bars with a fixed mass per length; strength and joint loads are
   not checked (the 247 N peak ground force of the max-force design and the
   625 N of the spring design are not compared with any allowable load).
@@ -675,7 +790,10 @@ unknowns), for example with compiled code. That was not needed.
   power limit.
 * The spring design depends on the allowed wind-up (one turn) and the motor's
   holding torque; the time and energy to wind it up are not counted.
-* The spring optimizations do not converge to a single design (6.6).
+* The spring optimizations do not converge to a single design (6.8).
+* Manufacturing errors are independent and uniform; real errors can be
+  correlated (one cutting tool for all links). The spring stiffness was not
+  varied.
 
 ## 10. Conclusions
 
@@ -691,10 +809,23 @@ unknowns), for example with compiled code. That was not needed.
    static force needs a small leverage, and a small leverage makes the motor
    spin at its no-load speed.
 4. **What would change the answer?** Not the size of the leg (above the
-   original box the jump stays at 44 mm) and not more links. A spring does
-   (378 mm), because it removes the power limit; then the motor's holding
-   torque and the allowed wind-up set the height.
+   original box the jump stays at 44 mm), not more links, and hardly the
+   design rules (20 to 40 deg transmission angle: 44.1 to 43.5 mm). A spring
+   does (292 to 378 mm), because it removes the power limit; then the motor's
+   holding torque sets the height. But a spring design must be made for the
+   real motor: the best design for a free-wheeling motor jumps 21 mm on one
+   that brakes.
+5. **Can it be built?** The jump height hardly changes with +-0.5 mm and
+   +-1 deg errors (less than 1.5 %), but the optimum sits on its limits and 80 %
+   of the built legs break one. A 5 deg margin on the transmission angle keeps
+   every built leg above 30 deg and costs 0.2 mm.
 
-For a designer of such a robot: choose the leverage level so that the motor
-runs at half its no-load speed, make the stroke as long as the space allows,
-and add a spring if a high jump matters more than how often the robot can jump.
+For a designer of such a robot:
+
+* choose the leverage level so that the motor runs at half its no-load speed,
+  and make the stroke as long as the space allows (the linkage shape then
+  follows: a four-bar is enough);
+* design for 35 deg to guarantee 30 deg after manufacturing;
+* add a spring if a high jump matters more than how often the robot can jump,
+  and optimize it for the motor as it will really be connected (with or
+  without an overrunning clutch).

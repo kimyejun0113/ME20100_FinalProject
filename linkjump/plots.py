@@ -394,6 +394,92 @@ def figure_leverage(views: list[DesignView]):
     return fig
 
 
+def _record_color(summary: dict, record: dict) -> str:
+    """Colour of a main design (same as in every other figure); grey otherwise."""
+    from .study import main_records
+
+    names = [r["name"] for r in main_records(summary)]
+    return PALETTE[names.index(record["name"]) % len(PALETTE)] if record["name"] in names else MUTED
+
+
+def figure_limits(summary: dict):
+    """Jump height of the four-bar when one design limit is changed."""
+    from .study import limit_sweep_records, main_records
+
+    sweep = [r for r in limit_sweep_records(summary) if r["feasible"]]
+    keys = sorted({key for r in sweep for key in r.get("limits", {})})
+    if not keys:
+        return None
+    base = summary["config"]["limits"]
+    reference = next((r for r in main_records(summary) if r["topology"] == sweep[0]["topology"]
+                      and r["objective"] == "jump" and not r.get("spring") and r["feasible"]), None)
+    titles = {"transmission_min_deg": ("smallest transmission angle allowed [deg]", 1.0),
+              "slide_ratio": ("foot slide allowed [% of the rise]", 100.0)}
+    fig, axes = plt.subplots(1, len(keys), figsize=(4.2 * len(keys), 3.2), squeeze=False, sharey=True)
+    for ax, key in zip(axes[0], keys):
+        label, factor = titles.get(key, (key, 1.0))
+        points = [(r["limits"][key], r) for r in sweep if key in r.get("limits", {})]
+        if reference is not None:
+            points.append((base[key], reference))
+        points.sort(key=lambda item: item[0])
+        xs = [factor * value for value, _ in points]
+        ys = [1000 * r["metrics"]["height"] for _, r in points]
+        ax.plot(xs, ys, color=MUTED, linewidth=1.0, zorder=1)
+        for x, y, (_, r) in zip(xs, ys, points):
+            main = r is reference
+            ax.plot(x, y, "o", color=_record_color(summary, r) if main else "white",
+                    markeredgecolor=_record_color(summary, r) if main else INK, markersize=7, zorder=2)
+            ax.annotate(f"{y:.1f}", (x, y), xytext=(0, 7), textcoords="offset points", ha="center",
+                        fontsize=8)
+        ax.set(xlabel=label, title="stricter to the right" if key == "transmission_min_deg"
+               else "stricter to the left")
+        ax.title.set_fontsize(8)
+        ax.title.set_color(MUTED)
+    axes[0][0].set_ylabel("jump height [mm]")
+    low, high = axes[0][0].get_ylim()
+    axes[0][0].set_ylim(low - 0.5, high + 0.8)
+    fig.suptitle("Four-bar optimized again with one design limit changed "
+                 "(filled: the main design)", fontsize=10)
+    fig.tight_layout()
+    return fig
+
+
+def figure_robustness(summary: dict):
+    """Built legs with random manufacturing errors: spread of the jump height,
+    and how many still meet the design limits."""
+    records = [r for r in summary["records"] if r.get("robustness") and r["feasible"]]
+    if not records:
+        return None
+    fig, (ax_h, ax_ok) = plt.subplots(1, 2, figsize=(10.0, 0.45 * len(records) + 1.6),
+                                      gridspec_kw={"width_ratios": [1.4, 1]}, sharey=True)
+    positions = np.arange(len(records))[::-1]
+    rng = np.random.default_rng(0)
+    for y, r in zip(positions, records):
+        b, color = r["robustness"], _record_color(summary, r)
+        change = 100 * (np.array(b["heights"]) / b["nominal"] - 1.0)
+        ax_h.plot(change, y + rng.uniform(-0.18, 0.18, change.size), "o", color=color,
+                  markersize=2.5, alpha=0.6, markeredgewidth=0)
+        ax_h.plot([np.percentile(change, 5)] * 2, [y - 0.3, y + 0.3], color=INK, linewidth=1.2)
+        share = 100 * b["within_limits"] / b["samples"]
+        ax_ok.barh(y, share, height=0.55, color=color)
+        ax_ok.text(share, y, f" {share:.0f} %", va="center", fontsize=8)
+    ax_h.axvline(0.0, color=MUTED, linewidth=1.0, linestyle="--")
+    ax_h.set_yticks(positions, [r["label"] for r in records], fontsize=8)
+    ax_h.tick_params(axis="y", colors=INK, length=0)
+    ax_h.grid(axis="y", visible=False)
+    settings = summary["config"].get("robustness", {})
+    ax_h.set(xlabel="change of the jump height [%]  (black bar: 5th percentile)",
+             title=f"Jump of {records[0]['robustness']['samples']} built legs each")
+    ax_ok.set(xlim=(0, 115), xlabel="built legs that meet every design limit [%]",
+              title="Design limits after manufacturing")
+    ax_ok.grid(axis="y", visible=False)
+    fig.text(0.01, -0.02, f"Every length off by up to +-{1000 * settings.get('length_tolerance', 0.5e-3):g} mm, "
+             f"every angle by up to +-{settings.get('angle_tolerance_deg', 1.0):g} deg (uniform). "
+             "Limits as stated in the problem.", fontsize=7.5, color=MUTED)
+    fig.tight_layout()
+    return fig
+
+
 def save_all_figures(summary: dict, output_dir: str | Path) -> list[Path]:
     views = load_views(summary)
     if not views:
@@ -412,7 +498,10 @@ def save_all_figures(summary: dict, output_dir: str | Path) -> list[Path]:
         "motor": figure_motor(views),
         "forces": figure_forces(views),
         "convergence": figure_convergence(summary, views),
+        "limits": figure_limits(summary),
+        "robustness": figure_robustness(summary),
     }
+    figures = {name: fig for name, fig in figures.items() if fig is not None}
     paths = []
     for name, fig in figures.items():
         paths.append(folder / f"{name}.png")

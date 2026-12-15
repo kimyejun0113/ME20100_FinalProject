@@ -27,12 +27,15 @@ from pathlib import Path
 import numpy as np
 
 from .feasibility import DesignLimits
-from .legs import LegParameters
+from .jump import simulate_jump
+from .legs import LegParameters, build_leg
 from .optimize import optimize
 from .problem import DesignProblem, Evaluation
+from .robustness import ANGLE_VARIABLES, monte_carlo, sensitivities
 from .theory import PointMassRobot, jump_height
 
 TIGHT_RTOL = 1e-10
+TOPOLOGY_NAMES = {"single_link": "single link", "fourbar": "four-bar", "sixbar": "six-bar"}
 NEAR_BEST = 0.01   # a seed within 1 % of the best seed counts as having found the same optimum
 
 
@@ -46,14 +49,15 @@ def load_config(path: str | Path) -> dict:
         return json.load(file)
 
 
-def leg_parameters(config: dict) -> LegParameters:
-    return LegParameters(**config.get("parameters", {}))
+def leg_parameters(config: dict, case: dict | None = None) -> LegParameters:
+    """Given parameters; a case may override some of them ("parameters")."""
+    return LegParameters(**{**config.get("parameters", {}), **(case or {}).get("parameters", {})})
 
 
 def design_limits(config: dict, case: dict) -> DesignLimits:
-    """Limits of a case. A case with "size_scale" gets a box scaled by that
-    factor (the other limits stay as they are)."""
-    settings = dict(config.get("limits", {}))
+    """Limits of a case. A case may override single limits ("limits"). A case
+    with "size_scale" gets a box scaled by that factor."""
+    settings = {**config.get("limits", {}), **case.get("limits", {})}
     scale = case.get("size_scale", 1.0)
     if "box" in settings:
         settings["box"] = tuple(scale * value for value in settings["box"])
@@ -65,7 +69,7 @@ def make_problem(config: dict, case: dict) -> DesignProblem:
         case["topology"],
         objective=case.get("objective", "jump"),
         spring=case.get("spring", False),
-        params=leg_parameters(config),
+        params=leg_parameters(config, case),
         limits=design_limits(config, case),
         rtol=config.get("optimizer", {}).get("rtol", 1e-8),
         size_scale=case.get("size_scale", 1.0),
@@ -103,6 +107,17 @@ def theory_metrics(evaluation: Evaluation) -> dict:
     }
 
 
+def height_with_motor(evaluation: Evaluation, brakes: bool) -> float:
+    """Jump height of the same design with a motor that brakes above its
+    no-load speed, or one that free-wheels there (a check of that modelling
+    assumption, whichever the design was optimized for)."""
+    leg = evaluation.leg
+    if leg.params.motor_brakes == brakes:
+        return evaluation.jump.height
+    params = dataclasses.replace(leg.params, motor_brakes=brakes)
+    return simulate_jump(build_leg(leg.topology, leg.values, params), rtol=TIGHT_RTOL).height
+
+
 def _metrics(evaluation: Evaluation) -> dict:
     jump = evaluation.jump
     feasibility = evaluation.feasibility
@@ -118,6 +133,10 @@ def _metrics(evaluation: Evaluation) -> dict:
         "active_limits": feasibility.active(),
         "max_holding_torque": feasibility.max_holding_torque,
         "height": jump.height,
+        "height_free_wheeling_motor": height_with_motor(evaluation, brakes=False),
+        "height_braking_motor": height_with_motor(evaluation, brakes=True),
+        "max_motor_speed": float(np.max(evaluation.leg.drive_direction
+                                        * jump.trajectory.v[:, 3 * evaluation.leg.crank.index + 2])),
         "stance_rise": jump.stance_rise,
         "apex_rise": jump.apex_rise,
         "takeoff_velocity": jump.takeoff_velocity,
@@ -142,6 +161,7 @@ def _record(case: dict, values: dict, evaluation: Evaluation) -> dict:
         "exempt": list(case.get("exempt", ())),
         "group": case.get("group", "main"),
         "size_scale": case.get("size_scale", 1.0),
+        **{key: case[key] for key in ("parameters", "limits") if key in case},
         "values": values,
         "feasible": evaluation.feasible,
         "reasons": evaluation.reasons,
@@ -206,15 +226,71 @@ def run_case(config: dict, case: dict, workers: int, log=_print) -> list[dict]:
     return records
 
 
+# ---- manufacturing errors ----------------------------------------------------
+ROBUSTNESS_DEFAULTS = {"samples": 200, "length_tolerance": 0.5e-3, "angle_tolerance_deg": 1.0,
+                       "seed": 0, "cases": []}
+
+
+def robustness_settings(config: dict) -> dict:
+    return {**ROBUSTNESS_DEFAULTS, **config.get("robustness", {})}
+
+
+def robustness_metrics(config: dict, record: dict) -> dict:
+    """Sensitivities and Monte Carlo spread of a saved design
+    (linkjump/robustness.py). The built legs are checked against the limits
+    of the problem as stated in the configuration, without the case's own
+    "limits" overrides: a design optimized with a safety margin (say a 35 deg
+    transmission limit) is judged by whether it still meets the real rule."""
+    settings = robustness_settings(config)
+    base = {key: value for key, value in record.items() if key != "limits"}
+    problem = make_problem(config, base)
+    start = time.perf_counter()
+    result = monte_carlo(problem, record["values"], samples=settings["samples"],
+                         length_tolerance=settings["length_tolerance"],
+                         angle_tolerance=np.radians(settings["angle_tolerance_deg"]),
+                         seed=settings["seed"])
+    result["sensitivities"] = sensitivities(problem, record["values"])
+    result["elapsed"] = time.perf_counter() - start
+    return result
+
+
+def sensitivity_per_unit(sensitivities: dict) -> dict:
+    """Sensitivities in mm of jump per mm of length or per degree of angle."""
+    return {name: value * (1000.0 * np.pi / 180.0 if name in ANGLE_VARIABLES else 1.0)
+            for name, value in sensitivities.items()}
+
+
+def add_robustness(summary: dict, log=_print) -> dict:
+    names = robustness_settings(summary["config"])["cases"]
+    for record in summary["records"]:
+        if record["name"] in names and record["feasible"]:
+            record["robustness"] = robustness_metrics(summary["config"], record)
+            log(f"  manufacturing errors: {record['name']}")
+    return summary
+
+
 # ---- whole study -----------------------------------------------------------
-def run_study(config: dict, output_dir: str | Path, workers: int | None = None, log=_print) -> dict:
+def run_study(config: dict, output_dir: str | Path, workers: int | None = None, log=_print,
+              only: list[str] | None = None) -> dict:
+    """Optimize every case of `config`. With `only`, optimize just those cases
+    and merge them into the summary already in `output_dir` (the other cases
+    are kept as they are, and their computation time is added)."""
     output_dir = Path(output_dir)
     (output_dir / "designs").mkdir(parents=True, exist_ok=True)
     workers = workers or max(1, (os.cpu_count() or 2) - 2)
+    cases = config["cases"]
+    previous = None
+    if only is not None:
+        unknown = set(only) - {case["name"] for case in cases}
+        if unknown:
+            raise KeyError(f"no such cases in the configuration: {sorted(unknown)}")
+        cases = [case for case in cases if case["name"] in only]
+        if (output_dir / "summary.json").exists():
+            previous = load_summary(output_dir)
 
     start = time.perf_counter()
     records = []
-    for case in config["cases"]:
+    for case in cases:
         log(f"[{case['name']}] {case['topology']}, objective {case.get('objective', 'jump')}"
             f"{', with spring' if case.get('spring') else ''}")
         for record in run_case(config, case, workers, log):
@@ -227,13 +303,25 @@ def run_study(config: dict, output_dir: str | Path, workers: int | None = None, 
                 log(f"  -> {record['name']}: no feasible design found; "
                     f"limits still violated: {', '.join(record['reasons'])}")
 
+    elapsed = time.perf_counter() - start
+    if previous is not None:
+        new = {record["name"] for record in records}
+        order = {case["name"]: k for k, case in enumerate(config["cases"])}
+        records = sorted([r for r in previous["records"] if r["name"] not in new] + records,
+                         key=lambda r: order.get(r.get("derived_from", r["name"]), len(order)))
+        # The time of the replaced cases is taken out, that of the new runs added.
+        replaced = sum(r.get("elapsed", 0.0) for r in previous["records"] if r["name"] in new)
+        elapsed += previous["total_elapsed"] - replaced
+        for record in records:   # robustness is recomputed below for all listed cases
+            record.pop("robustness", None)
     summary = {
         "config": config,
         "parameters": dataclasses.asdict(leg_parameters(config)),
         "workers": workers,
-        "total_elapsed": time.perf_counter() - start,
+        "total_elapsed": elapsed,
         "records": records,
     }
+    add_robustness(summary, log)
     with open(output_dir / "summary.json", "w", encoding="utf-8") as file:
         json.dump(summary, file, indent=2)
     (output_dir / "summary.md").write_text(summary_markdown(summary), encoding="utf-8")
@@ -262,6 +350,10 @@ def main_records(summary: dict) -> list[dict]:
     return [r for r in summary["records"] if r.get("group", "main") == "main"]
 
 
+def limit_sweep_records(summary: dict) -> list[dict]:
+    return [r for r in summary["records"] if r.get("group") == "limit_sweep"]
+
+
 def size_sweep_records(summary: dict) -> list[dict]:
     """Four-bar max-jump designs at every size, smallest first. The main
     four-bar case is the point at size 1."""
@@ -288,7 +380,7 @@ def refresh_metrics(summary: dict, log=_print) -> dict:
             costs = [seed["cost"] for seed in record["seeds"] if seed["feasible"]]
             record["n_seeds_near_best"] = sum(c <= min(costs) * (1 - NEAR_BEST) for c in costs)
         log(f"  refreshed {record['name']}")
-    return summary
+    return add_robustness(summary, log)
 
 
 def summary_markdown(summary: dict) -> str:
@@ -361,7 +453,7 @@ def summary_markdown(summary: dict) -> str:
          for r in main + [r for r in sweep if r not in main] for m in [r["metrics"]]])
 
     if sweep:
-        topology = sweep[0]["topology"].replace("_", " ")
+        topology = TOPOLOGY_NAMES.get(sweep[0]["topology"], sweep[0]["topology"])
         lines += [f"## 4. Size of the leg ({topology}, box and length ranges scaled)", ""]
         lines += _table(
             ["Size scale", "Box [mm]", "Jump height [mm]", "Rise while pushing [mm]",
@@ -374,7 +466,63 @@ def summary_markdown(summary: dict) -> str:
              for r in sweep for m in [r["metrics"]]
              for box in [[r["size_scale"] * b for b in summary["config"]["limits"]["box"]]]])
 
-    lines += ["## 5. Verification of the optimized designs", ""]
+    limit_sweep = [r for r in limit_sweep_records(summary) if r["feasible"]]
+    if limit_sweep:
+        base = summary["config"]["limits"]
+        kind = lambda r: (r["topology"], r["objective"], bool(r.get("spring")), tuple(r.get("exempt", ())))
+        reference = [r for r in main if kind(r) == kind(limit_sweep[0]) and "seeds" in r
+                     and r.get("size_scale", 1.0) == 1.0][:1]
+        changed = sorted({key for r in limit_sweep for key in r.get("limits", {})})
+        lines += [f"## 5. Design limits ({TOPOLOGY_NAMES.get(limit_sweep[0]['topology'], limit_sweep[0]['topology'])}, "
+                  "one limit changed at a time)", "",
+                  "Main case: " + ", ".join(f"{key} = {base[key]:g}" for key in changed) + ".", ""]
+        lines += _table(
+            ["Case", "Changed limit", "Jump height [mm]", "Rise while pushing [mm]", "Design / ideal",
+             "Active limits"],
+            [[r["label"],
+              ", ".join(f"{k} = {v:g}" for k, v in r.get("limits", {}).items()) or "none (main case)",
+              mm(m["height"]), mm(m["stance_rise"]), f"{100 * m['fraction_of_ideal']:.1f} %",
+              ", ".join(LIMIT_NAMES.get(n, n) for n in m["active_limits"]) or "none"]
+             for r in reference + limit_sweep for m in [r["metrics"]]])
+
+    lines += ["## 6. Motor model: free-wheeling or braking above the no-load speed", "",
+              "The model lets the motor free-wheel above its no-load speed (as with an overrunning "
+              "clutch). A DC motor that stays connected brakes there instead. Every design "
+              "simulated with both:", ""]
+    lines += _table(
+        ["Case", "Optimized with", "Highest motor speed [rad/s]", "Jump, free-wheeling motor [mm]",
+         "Jump, braking motor [mm]"],
+        [[r["label"], "braking motor" if r.get("parameters", {}).get("motor_brakes") else "free-wheeling motor",
+          f"{m['max_motor_speed']:.1f}", mm(m["height_free_wheeling_motor"]), mm(m["height_braking_motor"])]
+         for r in main for m in [r["metrics"]] if "height_braking_motor" in m])
+
+    robust = [r for r in records if r.get("robustness") and r["feasible"]]
+    if robust:
+        settings = robustness_settings(summary["config"])
+        lines += ["## 7. Manufacturing errors", "",
+                  f"{settings['samples']} legs per design with every length off by up to "
+                  f"+-{1000 * settings['length_tolerance']:g} mm and every angle by up to "
+                  f"+-{settings['angle_tolerance_deg']:g} deg (uniform, independent). Limits are "
+                  "those of the stated problem (a case's own stricter limits are not applied).", ""]
+        lines += _table(
+            ["Case", "Nominal jump [mm]", "Mean +- std [mm]", "5th percentile [mm]",
+             "Meet all limits", "Cannot be built", "Limits exceeded: how often, worst case"],
+            [[r["label"], mm(b["nominal"]), f"{mm(b['mean'])} +- {mm(b['std'])}", mm(b["p05"]),
+              f"{100 * b['within_limits'] / b['samples']:.0f} %",
+              f"{100 * b['cannot_be_built'] / b['samples']:.0f} %",
+              "; ".join(f"{LIMIT_NAMES.get(n, n)} {100 * e['count'] / b['samples']:.0f} %, "
+                        f"{e['worst']:.2f} {e['unit']}" for n, e in b["exceeded"].items()) or "none"]
+             for r in robust for b in [r["robustness"]]])
+        lines += ["Sensitivity of the jump height (central differences): mm of jump per mm of "
+                  "length, or per degree of angle. Largest first.", ""]
+        lines += _table(
+            ["Case", "Most sensitive variables"],
+            [[r["label"], ", ".join(f"{name} {value:+.3f}" for name, value in
+                                     sorted(sensitivity_per_unit(r["robustness"]["sensitivities"]).items(),
+                                            key=lambda item: -abs(item[1]))[:4])]
+             for r in robust])
+
+    lines += ["## 8. Verification of the optimized designs", ""]
     lines += _table(
         ["Case", "Seeds within 1 % of the best", "Spread between seeds",
          "Change with 100x tighter tolerance", "Energy balance error / motor work",
@@ -383,7 +531,7 @@ def summary_markdown(summary: dict) -> str:
           f"{100 * r['seed_spread']:.2f} %", f"{100 * r['tolerance_check']:.1e} %",
           f"{r['metrics']['energy_error'] / r['metrics']['motor_work']:.1e}",
           f"{r['n_evaluations']}", f"{r['elapsed']:.0f}"]
-         for r in main + [r for r in sweep if r not in main] if "seeds" in r])
+         for r in main + [r for r in sweep if r not in main] + limit_sweep if "seeds" in r])
     lines += [f"Total computation time: {summary['total_elapsed']:.0f} s "
               f"on {summary['workers']} worker processes.", ""]
     return "\n".join(lines)
@@ -400,6 +548,9 @@ def main(argv=None) -> None:
     parser.add_argument("--refresh", action="store_true",
                         help="with --figures-only: re-simulate the saved designs and rewrite "
                              "summary.json / summary.md with the current analysis code")
+    parser.add_argument("--cases", default=None,
+                        help="comma-separated case names: optimize only these and merge them "
+                             "into the summary already in --output")
     parser.add_argument("--no-figures", action="store_true")
     args = parser.parse_args(argv)
 
@@ -411,7 +562,8 @@ def main(argv=None) -> None:
                 json.dump(summary, file, indent=2)
             (Path(args.output) / "summary.md").write_text(summary_markdown(summary), encoding="utf-8")
     else:
-        summary = run_study(load_config(args.config), args.output, args.workers)
+        only = args.cases.split(",") if args.cases else None
+        summary = run_study(load_config(args.config), args.output, args.workers, only=only)
     if not args.no_figures:
         from .animate import save_animation
         from .plots import save_all_figures

@@ -53,17 +53,19 @@ class Gravity(ForceElement):
 class Motor(ForceElement):
     """DC-motor-like actuator between two bodies with a linear torque-speed curve.
 
-        torque = stall_torque * (1 - omega / no_load_speed),  clipped to [0, stall_torque]
+        torque = stall_torque * (1 - omega / no_load_speed),  clipped to [lower, stall_torque]
 
     `omega` is the speed of `rotor` relative to `stator`, counted positive in
-    the drive direction (+1 counter-clockwise, -1 clockwise). The lower clip
-    means the motor never brakes above its no-load speed; the upper clip is the
-    current limit when it is driven backwards. `stator=None` mounts the motor
-    on the ground.
+    the drive direction (+1 counter-clockwise, -1 clockwise). The upper clip is
+    the current limit when it is driven backwards. Above the no-load speed the
+    motor either free-wheels (`brakes=False`, lower = 0, the default) or, like
+    a real DC motor whose voltage stays on, brakes as a generator
+    (`brakes=True`, lower = -stall_torque, again the current limit).
+    `stator=None` mounts the motor on the ground.
     """
 
     def __init__(self, stator: Body | None, rotor: Body, stall_torque: float,
-                 no_load_speed: float, direction: int = 1) -> None:
+                 no_load_speed: float, direction: int = 1, brakes: bool = False) -> None:
         if stall_torque <= 0 or no_load_speed <= 0:
             raise ValueError("stall_torque and no_load_speed must be positive")
         if direction not in (1, -1):
@@ -73,10 +75,12 @@ class Motor(ForceElement):
         self.stall_torque = stall_torque
         self.no_load_speed = no_load_speed
         self.direction = direction
+        self.brakes = brakes
 
     def torque(self, omega: float) -> float:
         linear = self.stall_torque * (1.0 - omega / self.no_load_speed)
-        return min(max(linear, 0.0), self.stall_torque)
+        lower = -self.stall_torque if self.brakes else 0.0
+        return min(max(linear, lower), self.stall_torque)
 
     def relative_speed(self, v: np.ndarray) -> float:
         i_stator = _theta_index(self.stator)

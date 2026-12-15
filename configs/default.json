@@ -1,5 +1,5 @@
 {
-  "description": "Full design study: how should the leg linkage of a small jumping robot be shaped, how close does it get to the theoretical best, and what limits it.",
+  "description": "Full design study: how should the leg linkage of a small jumping robot be shaped, how close does it get to the theoretical best, and what limits it; how the answer depends on the design limits and on the motor model.",
   "parameters": {
     "trunk_mass": 1.0,
     "trunk_inertia": 0.01,
@@ -76,6 +76,21 @@
       "spring": true
     },
     {
+      "name": "fourbar_spring_brake",
+      "label": "Four-bar + spring, braking motor",
+      "topology": "fourbar",
+      "objective": "jump",
+      "spring": true,
+      "parameters": {
+        "motor_brakes": true
+      },
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
       "name": "fourbar_size_0p5",
       "label": "Four-bar, size x0.5",
       "topology": "fourbar",
@@ -126,6 +141,111 @@
         1,
         2
       ]
+    },
+    {
+      "name": "fourbar_transmission_20",
+      "label": "Four-bar, transmission angle >= 20 deg",
+      "topology": "fourbar",
+      "objective": "jump",
+      "group": "limit_sweep",
+      "limits": {
+        "transmission_min_deg": 20.0
+      },
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "name": "fourbar_transmission_25",
+      "label": "Four-bar, transmission angle >= 25 deg",
+      "topology": "fourbar",
+      "objective": "jump",
+      "group": "limit_sweep",
+      "limits": {
+        "transmission_min_deg": 25.0
+      },
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "name": "fourbar_transmission_35",
+      "label": "Four-bar, transmission angle >= 35 deg",
+      "topology": "fourbar",
+      "objective": "jump",
+      "group": "limit_sweep",
+      "limits": {
+        "transmission_min_deg": 35.0
+      },
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "name": "fourbar_transmission_40",
+      "label": "Four-bar, transmission angle >= 40 deg",
+      "topology": "fourbar",
+      "objective": "jump",
+      "group": "limit_sweep",
+      "limits": {
+        "transmission_min_deg": 40.0
+      },
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "name": "fourbar_slide_5",
+      "label": "Four-bar, foot slide <= 5 %",
+      "topology": "fourbar",
+      "objective": "jump",
+      "group": "limit_sweep",
+      "limits": {
+        "slide_ratio": 0.05
+      },
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "name": "fourbar_slide_20",
+      "label": "Four-bar, foot slide <= 20 %",
+      "topology": "fourbar",
+      "objective": "jump",
+      "group": "limit_sweep",
+      "limits": {
+        "slide_ratio": 0.2
+      },
+      "seeds": [
+        0,
+        1,
+        2
+      ]
     }
-  ]
+  ],
+  "robustness": {
+    "samples": 200,
+    "length_tolerance": 0.0005,
+    "angle_tolerance_deg": 1.0,
+    "seed": 0,
+    "cases": [
+      "single_link",
+      "fourbar",
+      "sixbar",
+      "fourbar_spring",
+      "fourbar_spring_brake",
+      "fourbar_transmission_35",
+      "fourbar_transmission_40"
+    ]
+  }
 }

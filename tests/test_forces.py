@@ -49,6 +49,33 @@ def test_motor_torque_speed_curve(omega, expected):
     assert motor.torque(omega) == pytest.approx(expected)
 
 
+@pytest.mark.parametrize(
+    "omega, expected",
+    [
+        (NO_LOAD_SPEED / 2, STALL_TORQUE / 2),   # same curve below the no-load speed
+        (1.5 * NO_LOAD_SPEED, -STALL_TORQUE / 2),  # brakes as a generator above it
+        (3.0 * NO_LOAD_SPEED, -STALL_TORQUE),      # braking torque limited by the current limit
+    ],
+)
+def test_braking_motor_continues_the_line_above_no_load_speed(omega, expected):
+    _, wheel = build_flywheel()
+    motor = Motor(None, wheel, STALL_TORQUE, NO_LOAD_SPEED, brakes=True)
+    assert motor.torque(omega) == pytest.approx(expected)
+
+
+def test_braking_motor_slows_a_wheel_spun_beyond_no_load_speed_back_to_it():
+    """A wheel spinning at 3 w0 with a braking motor decelerates to w0 and stays there;
+    with a free-wheeling motor it keeps its speed."""
+    for brakes, expected in ((True, NO_LOAD_SPEED), (False, 3 * NO_LOAD_SPEED)):
+        model, wheel = build_flywheel()
+        model.add_force(Motor(None, wheel, STALL_TORQUE, NO_LOAD_SPEED, brakes=brakes))
+        v0 = np.zeros(model.n_coords)
+        v0[2] = 3 * NO_LOAD_SPEED
+        # current-limited at -Ts down to 2 w0 (0.5 s), then exponential with tau = I w0 / Ts = 0.5 s
+        trajectory = simulate(model, np.zeros(3), v0, 10.0)
+        assert trajectory.v[-1, 2] == pytest.approx(expected, rel=1e-6)
+
+
 def test_motor_peak_power_is_quarter_of_stall_torque_times_no_load_speed():
     _, wheel = build_flywheel()
     motor = Motor(None, wheel, STALL_TORQUE, NO_LOAD_SPEED)

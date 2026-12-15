@@ -69,6 +69,33 @@
       ],
       "group": "size_sweep",
       "size_scale": 1.5
+    },
+    {
+      "name": "single_link_travel",
+      "label": "Single link, crank travel >= 0.5 rad",
+      "topology": "single_link",
+      "objective": "jump",
+      "exempt": [
+        "C3_box",
+        "C4_foot_slide"
+      ],
+      "group": "limit_sweep",
+      "limits": {
+        "min_crank_travel": 0.5
+      },
+      "parameters": {
+        "motor_brakes": true
+      }
     }
-  ]
+  ],
+  "robustness": {
+    "samples": 8,
+    "length_tolerance": 0.0005,
+    "angle_tolerance_deg": 1.0,
+    "seed": 0,
+    "cases": [
+      "single_link",
+      "single_link_travel"
+    ]
+  }
 }

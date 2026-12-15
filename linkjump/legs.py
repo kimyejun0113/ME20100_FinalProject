@@ -48,6 +48,7 @@ class LegParameters:
     gravity: float = 9.81            # m/s^2
     stall_torque: float = 2.0        # N m
     no_load_speed: float = 20.0      # rad/s
+    motor_brakes: bool = False       # above the no-load speed: brake (True) or free-wheel (False)
 
 
 @dataclass(frozen=True)
@@ -149,7 +150,7 @@ class _LegAssembler:
         contact = model.add_constraint(GroundContact(foot))
         model.add_force(Gravity(params.gravity))
         motor = model.add_force(Motor(self.trunk.body, crank.body, params.stall_torque,
-                                      params.no_load_speed, direction))
+                                      params.no_load_speed, direction, params.motor_brakes))
         spring = None
         if spring_on:
             # Wound up by `spring_preload` radians at the start pose, so it
