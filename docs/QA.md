@@ -107,6 +107,56 @@ does not mean none can occur (the 35 deg design: 0 of 200 samples, but 16 of
 512 corners). The worst-case stack-up linearizes each margin, sets every error
 to the end of its band that hurts most, and checks that corner and all 512.
 
+## The design tool and the surrogate model (section 6.9)
+
+**The point-mass theory is fast and already gives 43.3 mm for the study's
+robot (43.9 mm optimized). Why fit another model to data?**
+The theory alone gives 48.3 mm there, not 43.3 mm: the power limit, which
+ignores the stroke, the leg mass and the box. On the 8 test robots it is off
+by 63 % on average and up to a factor of 3 (strong motors are limited by the
+box, not by power). The 43.3 mm comes from the theory *plus* three numbers
+that only an optimized design can give: how long a stroke fits in the box,
+how heavy the leg is, how close the linkage comes to the ideal. Calibrated on
+the study's one robot, that model is already good (2.7 % mean error on the
+test robots), and that is the honest answer: the physics does most of the
+work. What the 40 optimized robots add is (1) a stroke limit that depends on
+the motor (the crank-travel term, which one robot cannot reveal), lowering the
+largest error from 6.1 to 3.6 % inside the ranges and from 18.6 to 11.6 %
+outside, and (2) a *measured* largest error. The tool needs that number: it is
+the safety margin when it screens motors, and the threshold below which it
+treats an optimization as stuck.
+
+**Then what is the model for? The optimizer still designs the leg.**
+Two things the optimizer cannot do cheaply. Choosing a motor: a catalog of 35
+motors would need 35 optimizations (about a minute each on 16 processes, and
+two seeds to be safe); the model screens all of them in about 10 ms and the
+optimizer runs for the one it picks. Checking the optimizer: one run stops in
+a local optimum fairly often (17 of 86 runs more than 3 % below the best seed
+of their robot, up to 56 %). Such a run is efficient for its own short stroke,
+so the point-mass benchmark does not notice it; a jump well below the model's
+prediction does (15 of 17 caught). The model does not design links; it cannot,
+since it knows only the inputs.
+
+**Why is the neural network not the main model? The lecture examples use one.**
+It was tried, with its size chosen by cross-validation on the training robots
+only. Inside the ranges it is slightly more accurate (1.2 % against 1.7 %
+mean), outside it is not (9.1 % against 11.6 % worst case, and a quadratic is
+better than both: 6.9 %). With 24 points and 4 inputs a 15-coefficient
+quadratic already fits as well, and the physics model does with 3 constants
+that mean something (42 g of leg per unit size, 147 mm of stroke, 96 deg of
+crank travel, 101 % of the ideal) and cannot exceed the motor's power limit.
+The model that is chosen is the simplest one that is accurate enough and
+whose error is known.
+
+**How trustworthy are the reference values of the data?**
+Each robot was optimized twice (different seeds) and the better design kept;
+the repeat of the study's robot shows why (43.56, 43.55 and 32.23 mm). The
+three robots whose best design was more than 3 % below the prediction got two
+more seeds: one was stuck (96.5 to 101.2 mm), for two all four seeds agreed,
+so there the model is wrong (a 60 rad/s motor: 11.6 % too high). Reruns can
+only raise a reference value, towards the true optimum; robots that were not
+rerun can still be a little too low.
+
 ## The code
 
 **Why did vectorization make it faster, and what is its complexity?**

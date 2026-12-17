@@ -1,0 +1,43 @@
+screened 35 motors in 13 ms: 10 predicted to reach 100 mm
+optimizing the leg for motor 30W-30 ...
+  optimized jump 120.5 mm (predicted 133.0 mm)
+checking manufacturing errors ...
+
+Target: 100 mm with a 0.85 kg body (without motor), leg box 150 x 300 mm
+
+1. Screening with the surrogate: 35 motors in 13 ms (one optimization takes about a minute)
+   motor       motor mass  robot mass  predicted jump  lowest (largest error)  passes
+   30W-30         0.40 kg     1.25 kg       133.0 mm           128.2 mm         yes
+   30W-40         0.40 kg     1.25 kg       131.8 mm           127.0 mm         yes
+   30W-10         0.40 kg     1.25 kg       133.3 mm           117.9 mm         yes
+   30W-15         0.40 kg     1.25 kg       133.3 mm           117.9 mm         yes
+   30W-20         0.40 kg     1.25 kg       133.3 mm           117.9 mm         yes
+   40W-40         0.52 kg     1.37 kg       164.1 mm           158.2 mm         yes
+   40W-10         0.52 kg     1.37 kg       164.8 mm           145.6 mm         yes
+   40W-15         0.52 kg     1.37 kg       164.8 mm           145.6 mm         yes
+   ... 27 more
+
+2. Optimization of the leg:
+   motor 30W-30: optimized jump 120.5 mm (predicted 133.0 mm), 2 runs, 133 s
+     seed 0: 120.5 mm
+     seed 1: 118.7 mm
+
+3. Result: motor 30W-30 (4 N m, 30 rad/s, 0.403 kg), jump 120.5 mm (with margins on every design rule)
+   stroke 114 mm, 98.7 % of the point-mass benchmark for this stroke; limits it rests on: C3_box, C4_foot_slide, C6_ground
+   design:
+     crank_length         68.8 mm
+     coupler_length       71.9 mm
+     rocker_length       118.4 mm
+     rocker_pivot_x      -64.1 mm
+     rocker_pivot_y      -71.2 mm
+     branch                  1
+     foot_x              142.5 mm
+     foot_y             -103.1 mm
+     crank_start          32.6 deg
+     crank_travel        -93.2 deg
+
+4. Manufacturing errors (+-0.5 mm, +-1 deg), judged by the original design rules:
+  corners of the tolerance box breaking a rule  0 of 512
+  random built legs within the rules            50 of 50
+  jump of the built legs                        119.0 mm lowest, 120.4 mm mean
+  => buildable: every corner meets every rule

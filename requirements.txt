@@ -8,3 +8,5 @@ pytest==7.4.4
 # print deprecation warnings; pillow writes the animation.
 pyparsing==3.0.9
 pillow==12.3.0
+# Neural-network surrogate model (linkjump/surrogate.py).
+scikit-learn==1.4.2

@@ -40,7 +40,8 @@ class OptimizationResult:
 def optimize(problem: DesignProblem, seed: int = 0, workers: int = 1,
              population: int = 20, max_generations: int = 200,
              tolerance: float = 1e-6, zoom_stages: int = 0,
-             zoom_generations: int = 100, zoom_factor: float = 0.3) -> OptimizationResult:
+             zoom_generations: int = 100, zoom_factor: float = 0.3,
+             progress=None) -> OptimizationResult:
     """Minimize the problem cost.
 
     Stage 1 is a global search over the full bounds; the population holds
@@ -52,12 +53,19 @@ def optimize(problem: DesignProblem, seed: int = 0, workers: int = 1,
     into the new population, so a stage can never make the result worse.
     The global stage finds the right region; the zoom stages spend their
     evaluations on refining it instead of on designs far away.
+
+    `progress(generation, total_generations, best_cost)` is called after every
+    generation (for a progress bar); it does not change the result.
     """
     history: list[float] = []
     first_feasible: dict = {}
 
+    total = max_generations + zoom_stages * zoom_generations
+
     def record(intermediate_result) -> None:
         history.append(float(intermediate_result.fun))
+        if progress is not None:
+            progress(len(history), total, history[-1])
         if intermediate_result.fun <= 0.0 and not first_feasible:
             first_feasible["x"] = np.array(intermediate_result.x)
             first_feasible["generation"] = len(history)

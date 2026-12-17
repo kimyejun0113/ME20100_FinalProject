@@ -57,6 +57,15 @@ def test_long_stroke_approaches_power_limit():
     assert speeds[-1] == pytest.approx(ROBOT.power_limited_speed, rel=1e-6)
 
 
+def test_very_long_stroke_returns_the_power_limited_speed():
+    # Regression: beyond a few metres the root lies within 1e-15 of the
+    # power-limited speed and the root finder found no sign change.
+    for stroke in (5.0, 100.0):
+        speed = ROBOT.ideal_takeoff_speed(stroke)
+        assert speed < ROBOT.power_limited_speed
+        assert speed == pytest.approx(ROBOT.power_limited_speed, rel=1e-14)
+
+
 def test_constant_ratio_reaches_its_terminal_speed():
     """On a long stroke the speed settles where force = weight:
     v = r w0 (1 - m g r / Ts)."""

@@ -100,9 +100,10 @@ class PointMassRobot:
         """Best possible take-off speed after pushing over `stroke` metres."""
         if stroke <= 0.0:
             return 0.0
-        v_limit = self.power_limited_speed
-        return brentq(lambda v: self.ideal_stroke(v) - stroke, 0.0, v_limit * (1 - 1e-15),
-                      xtol=1e-14, rtol=1e-13)
+        v_top = self.power_limited_speed * (1 - 1e-15)
+        if self.ideal_stroke(v_top) <= stroke:
+            return v_top    # strokes of metres: the speed is at the power limit to 1e-15
+        return brentq(lambda v: self.ideal_stroke(v) - stroke, 0.0, v_top, xtol=1e-14, rtol=1e-13)
 
     def ideal_height(self, stroke: float) -> float:
         return jump_height(self.ideal_takeoff_speed(stroke), self.gravity)

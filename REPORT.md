@@ -26,6 +26,7 @@ do more". The project tests both with a chain of six questions:
 | Q4 | Do more links, a larger leg or looser design rules help? | 5.3 |
 | Q5 | If the linkage is at its limit, what has to change instead? | 5.4 |
 | Q6 | Does the optimum survive manufacturing errors? | 5.5 |
+| Q7 | Can the program choose the motor and design the leg for another robot? | 5.6 |
 
 **Inputs** (`configs/default.json`): motor, body mass, link mass per length,
 the space the leg may use (150 x 300 mm box), and design rules: transmission
@@ -57,10 +58,11 @@ tolerance; same seed gives the same design; computation time reported.
 | Optimization | Differential evolution, parallel, 3 to 5 random seeds per case, penalty in three tiers | Cost is discontinuous, has integer variables and no gradient; seeds expose local optima |
 | Benchmark | Point-mass theory (`theory.py`, no shared code): power limit P/(mg), ideal transmission (closed form), best constant ratio | An optimizer always returns *something*; the benchmark says how much is left |
 | Robustness | Monte Carlo (200 built legs), central-difference sensitivities, worst-case tolerance stack-up (linearized corner + all 2^n corners) | Sampling shows what is typical, the stack-up what is possible |
+| Surrogate (Q7) | Point-mass ideal transmission + 3 constants (leg mass, stroke limits, efficiency), least squares on 24 optimized robots; validated on 16 unseen robots against regressions and a neural network | Predicts an optimization in < 1 ms with a measured error, so motors can be screened and stuck optimizations recognised |
 
 ## 3. Implementation
 
-About 3 400 lines of Python in 20 modules, in two layers. The engine
+About 5 200 lines of Python in 25 modules, in three layers. The engine
 (`model`, `constraints`, `compiled`, `forces`, `assembly`, `dynamics`) knows
 nothing about legs. The leg layer (`legs`, `kinematics`, `feasibility`,
 `jump`, `problem`, `optimize`, `theory`, `robustness`, `study`) builds a model
@@ -68,10 +70,14 @@ from a design vector, checks it, simulates the jump and turns it into one cost
 number. `study.py` runs every case of a configuration file and writes
 `results/` (designs, `summary.json`, `summary.md`, figures, animation). Adding
 a mechanism means writing one builder function; the solver does not change.
+On top, the design tool (`dataset`, `surrogate`, `design`, and the window
+`app`) turns the program into an automatic designer for any robot:
+`python -m linkjump.app`, or `python -m linkjump.design --target 100
+--body-mass 0.85`.
 
 ## 4. Testing and validation
 
-`pytest` runs 149 tests (about 2 minutes) on three levels.
+`pytest` runs 173 tests (about 2 minutes) on three levels.
 
 * **Unit** (one component, known answer): joint Jacobians against finite
   differences, motor curve, link mass properties, every design limit triggered
@@ -159,6 +165,39 @@ efficiency: it still reaches 99.7 % of the benchmark for its stroke.
 
 ![Manufacturing errors](results/figures/robustness.png)
 
+**5.6 Designing for another robot (Q7).** The design tool asks the question the
+other way round: *a 0.85 kg body must jump 100 mm with a leg in 150 x 300 mm;
+which motor, which leg, can it be built?* (1) A surrogate model predicts the
+optimized jump with each of 35 catalog motors (motor mass added to the body)
+in 13 ms and keeps those that reach the target even with its largest
+validated error; (2) the four-bar is optimized for the lightest of them;
+(3) the leg is checked at all 512 corners of the tolerance box and on 50
+random built legs. The model is the point-mass ideal transmission of
+`theory.py` plus three constants (leg mass, stroke limited by the box or the
+crank travel, efficiency), fitted to 24 robots optimized over the motor,
+body mass and size ranges (two seeds each) and tested on 16 robots it had not
+seen:
+
+| Model (error of the predicted jump) | Test robots: mean / max | Outside the ranges: max |
+|---|---|---|
+| Theory only (power limit, no data) | 63 % / 203 % | 210 % |
+| Physics model calibrated on the study's one robot | 2.7 % / 6.1 % | 18.6 % |
+| **Physics model, 3 constants from 24 robots** | **1.7 % / 3.6 %** | **11.6 %** |
+| Quadratic in log inputs (15 coefficients) | 1.6 % / 3.1 % | 6.9 % |
+| Neural network (cross-validated, 5 networks) | 1.2 % / 2.6 % | 9.1 % |
+
+Theory alone cannot predict (it ignores the stroke); one optimized robot
+already calibrates it well, and the data make its largest error smaller and,
+above all, *known*: that error is the screening margin. The data-driven
+models are no better with 5x more coefficients; the network adds nothing
+with 24 points. The data also showed that one optimization run is not
+reliable: 17 of 86 runs stopped more than 3 % below the best seed of their
+robot (up to 56 %), while still near the benchmark for their own shorter
+stroke. A jump below the model's prediction by more than its largest error
+caught 15 of them, so the tool reruns such optimizations. In the example the
+tool chose a 30 W motor (0.40 kg), whose leg with margins jumps 120.5 mm
+and meets every design rule at all 512 corners (2 seeds, 133 s of optimization).
+
 ## 6. Computation time and profiling
 
 The full study (17 cases, 6.3 million design evaluations) takes 10 679 s
@@ -182,7 +221,10 @@ evaluation takes 2.6x longer, because the extra processes run on efficiency
 cores and hyper-threads and share one power budget. Differential evolution
 reaches 4.3, since each generation waits for its slowest evaluation. Every
 worker count gives the same design. Beyond 8 processes little is gained
-(figure and tables: README section 7).
+(figure and tables: README section 7). The data of the surrogate model (89
+optimizations of 40 robots) took 1 h 51 min, as 16 one-process optimizations
+side by side, which avoids waiting for the slowest design of each generation;
+a prediction then takes under 1 ms instead of about a minute.
 
 ## 7. Conclusions and limitations
 
@@ -193,9 +235,15 @@ gear ratio is within 2 %. What the design must get right is the leverage level
 different physical principle, energy storage, and then the motor's connection
 decides the design. An optimized design must keep margins on *all* its active
 limits to survive manufacturing; checking random samples is not enough to
-show that.
+show that. These findings make the program an automatic designer for other
+robots: a physics-based surrogate with 3 constants, validated on unseen
+robots, chooses the motor and catches stuck optimizations; the full
+simulation, optimization and tolerance check then design and verify the leg.
 
 Limitations: planar model on a rail, no friction, no rotor inertia, rigid
 crank stop, no joint-strength check, one six-bar type (Stephenson), the spring
 optimizations do not converge to a single design, and the benchmark is exact
-only for a point mass.
+only for a point mass. The design tool designs only four-bars, its motor
+catalog is an example, and its surrogate does not know the price of the
+safety margins for other robots (5.5 % for the study's robot; in the
+example the leg jumped 9 % less than screened).

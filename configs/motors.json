@@ -1,0 +1,250 @@
+{
+  "note": "Example catalog, not real products: seven motor sizes (peak power 5-40 W, mass 0.15 kg x (power / 10 W)^0.9) with five gearheads each (no-load speed 10-40 rad/s, stall torque = 4 x peak power / no-load speed). Replace with the data sheets of the motors you can buy. The study's motor is 10W-20 (2 N m, 20 rad/s); its 0.15 kg is part of the study's 1 kg trunk.",
+  "motors": [
+    {
+      "name": "5W-10",
+      "peak_power": 5,
+      "mass": 0.08,
+      "stall_torque": 2.0,
+      "no_load_speed": 10.0
+    },
+    {
+      "name": "5W-15",
+      "peak_power": 5,
+      "mass": 0.08,
+      "stall_torque": 1.3333,
+      "no_load_speed": 15.0
+    },
+    {
+      "name": "5W-20",
+      "peak_power": 5,
+      "mass": 0.08,
+      "stall_torque": 1.0,
+      "no_load_speed": 20.0
+    },
+    {
+      "name": "5W-30",
+      "peak_power": 5,
+      "mass": 0.08,
+      "stall_torque": 0.6667,
+      "no_load_speed": 30.0
+    },
+    {
+      "name": "5W-40",
+      "peak_power": 5,
+      "mass": 0.08,
+      "stall_torque": 0.5,
+      "no_load_speed": 40.0
+    },
+    {
+      "name": "7.5W-10",
+      "peak_power": 7.5,
+      "mass": 0.116,
+      "stall_torque": 3.0,
+      "no_load_speed": 10.0
+    },
+    {
+      "name": "7.5W-15",
+      "peak_power": 7.5,
+      "mass": 0.116,
+      "stall_torque": 2.0,
+      "no_load_speed": 15.0
+    },
+    {
+      "name": "7.5W-20",
+      "peak_power": 7.5,
+      "mass": 0.116,
+      "stall_torque": 1.5,
+      "no_load_speed": 20.0
+    },
+    {
+      "name": "7.5W-30",
+      "peak_power": 7.5,
+      "mass": 0.116,
+      "stall_torque": 1.0,
+      "no_load_speed": 30.0
+    },
+    {
+      "name": "7.5W-40",
+      "peak_power": 7.5,
+      "mass": 0.116,
+      "stall_torque": 0.75,
+      "no_load_speed": 40.0
+    },
+    {
+      "name": "10W-10",
+      "peak_power": 10,
+      "mass": 0.15,
+      "stall_torque": 4.0,
+      "no_load_speed": 10.0
+    },
+    {
+      "name": "10W-15",
+      "peak_power": 10,
+      "mass": 0.15,
+      "stall_torque": 2.6667,
+      "no_load_speed": 15.0
+    },
+    {
+      "name": "10W-20",
+      "peak_power": 10,
+      "mass": 0.15,
+      "stall_torque": 2.0,
+      "no_load_speed": 20.0
+    },
+    {
+      "name": "10W-30",
+      "peak_power": 10,
+      "mass": 0.15,
+      "stall_torque": 1.3333,
+      "no_load_speed": 30.0
+    },
+    {
+      "name": "10W-40",
+      "peak_power": 10,
+      "mass": 0.15,
+      "stall_torque": 1.0,
+      "no_load_speed": 40.0
+    },
+    {
+      "name": "15W-10",
+      "peak_power": 15,
+      "mass": 0.216,
+      "stall_torque": 6.0,
+      "no_load_speed": 10.0
+    },
+    {
+      "name": "15W-15",
+      "peak_power": 15,
+      "mass": 0.216,
+      "stall_torque": 4.0,
+      "no_load_speed": 15.0
+    },
+    {
+      "name": "15W-20",
+      "peak_power": 15,
+      "mass": 0.216,
+      "stall_torque": 3.0,
+      "no_load_speed": 20.0
+    },
+    {
+      "name": "15W-30",
+      "peak_power": 15,
+      "mass": 0.216,
+      "stall_torque": 2.0,
+      "no_load_speed": 30.0
+    },
+    {
+      "name": "15W-40",
+      "peak_power": 15,
+      "mass": 0.216,
+      "stall_torque": 1.5,
+      "no_load_speed": 40.0
+    },
+    {
+      "name": "20W-10",
+      "peak_power": 20,
+      "mass": 0.28,
+      "stall_torque": 8.0,
+      "no_load_speed": 10.0
+    },
+    {
+      "name": "20W-15",
+      "peak_power": 20,
+      "mass": 0.28,
+      "stall_torque": 5.3333,
+      "no_load_speed": 15.0
+    },
+    {
+      "name": "20W-20",
+      "peak_power": 20,
+      "mass": 0.28,
+      "stall_torque": 4.0,
+      "no_load_speed": 20.0
+    },
+    {
+      "name": "20W-30",
+      "peak_power": 20,
+      "mass": 0.28,
+      "stall_torque": 2.6667,
+      "no_load_speed": 30.0
+    },
+    {
+      "name": "20W-40",
+      "peak_power": 20,
+      "mass": 0.28,
+      "stall_torque": 2.0,
+      "no_load_speed": 40.0
+    },
+    {
+      "name": "30W-10",
+      "peak_power": 30,
+      "mass": 0.403,
+      "stall_torque": 12.0,
+      "no_load_speed": 10.0
+    },
+    {
+      "name": "30W-15",
+      "peak_power": 30,
+      "mass": 0.403,
+      "stall_torque": 8.0,
+      "no_load_speed": 15.0
+    },
+    {
+      "name": "30W-20",
+      "peak_power": 30,
+      "mass": 0.403,
+      "stall_torque": 6.0,
+      "no_load_speed": 20.0
+    },
+    {
+      "name": "30W-30",
+      "peak_power": 30,
+      "mass": 0.403,
+      "stall_torque": 4.0,
+      "no_load_speed": 30.0
+    },
+    {
+      "name": "30W-40",
+      "peak_power": 30,
+      "mass": 0.403,
+      "stall_torque": 3.0,
+      "no_load_speed": 40.0
+    },
+    {
+      "name": "40W-10",
+      "peak_power": 40,
+      "mass": 0.522,
+      "stall_torque": 16.0,
+      "no_load_speed": 10.0
+    },
+    {
+      "name": "40W-15",
+      "peak_power": 40,
+      "mass": 0.522,
+      "stall_torque": 10.6667,
+      "no_load_speed": 15.0
+    },
+    {
+      "name": "40W-20",
+      "peak_power": 40,
+      "mass": 0.522,
+      "stall_torque": 8.0,
+      "no_load_speed": 20.0
+    },
+    {
+      "name": "40W-30",
+      "peak_power": 40,
+      "mass": 0.522,
+      "stall_torque": 5.3333,
+      "no_load_speed": 30.0
+    },
+    {
+      "name": "40W-40",
+      "peak_power": 40,
+      "mass": 0.522,
+      "stall_torque": 4.0,
+      "no_load_speed": 40.0
+    }
+  ]
+}
