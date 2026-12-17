@@ -37,7 +37,8 @@
       "C2_transmission": 0.000894228870669811,
       "C3_box": 0.04153221496253586,
       "C4_foot_slide": 0.03750666537228435,
-      "C5_extension": 1.5356937569716378,
+      "C5a_stroke": 4.955122855780545,
+      "C5b_leverage": 1.5356937569716378,
       "C6_ground": 0.0012808971452936116,
       "C7_torque": 0.4561398769310546
     },
@@ -47,6 +48,9 @@
     ],
     "max_holding_torque": 1.0877202461378908,
     "height": 0.044034953775989955,
+    "height_free_wheeling_motor": 0.044034953775989955,
+    "height_braking_motor": 0.044034953775989955,
+    "max_motor_speed": 11.79121320904783,
     "stance_rise": 0.1726250865031228,
     "apex_rise": 0.21666004027911276,
     "takeoff_velocity": 0.9294976025170387,
@@ -66,7 +70,7 @@
       "feasible": true,
       "n_evaluations": 90450,
       "n_generations": 600,
-      "elapsed": 203.10747410000477,
+      "elapsed": 156.12295830002404,
       "history": [
         1.5431975699494247,
         1.5431975699494247,
@@ -677,7 +681,7 @@
       "feasible": true,
       "n_evaluations": 90450,
       "n_generations": 600,
-      "elapsed": 209.04945679999946,
+      "elapsed": 150.78373190001003,
       "history": [
         1.5212326064007151,
         1.5212326064007151,
@@ -1288,7 +1292,7 @@
       "feasible": true,
       "n_evaluations": 90450,
       "n_generations": 600,
-      "elapsed": 210.22174870000163,
+      "elapsed": 153.80297409999184,
       "history": [
         1.6059355840991285,
         1.6059355840991285,
@@ -1895,7 +1899,7 @@
     }
   ],
   "best_seed": 2,
-  "elapsed": 622.3786796000059,
+  "elapsed": 460.7096643000259,
   "n_evaluations": 271350,
   "seed_spread": 0.0010070799857178649,
   "n_feasible_seeds": 3,

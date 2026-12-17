@@ -41,7 +41,8 @@
       "C2_transmission": 0.8181842577934098,
       "C3_box": 0.09343903872456367,
       "C4_foot_slide": 0.0012132121176805627,
-      "C5_extension": 0.1927105165281235,
+      "C5a_stroke": 0.5422237151918183,
+      "C5b_leverage": 0.1927105165281235,
       "C6_ground": 0.0033459446916099087,
       "C7_torque": 0.005659377372608132
     },
@@ -52,6 +53,9 @@
     ],
     "max_holding_torque": 1.9886812452547837,
     "height": 0.37767896910285975,
+    "height_free_wheeling_motor": 0.37767896910285975,
+    "height_braking_motor": 0.02061173696882497,
+    "max_motor_speed": 252.23653915521885,
     "stance_rise": 0.04527349466843937,
     "apex_rise": 0.42295246377129914,
     "takeoff_velocity": 2.7221427908539457,
@@ -71,7 +75,7 @@
       "feasible": true,
       "n_evaluations": 108540,
       "n_generations": 600,
-      "elapsed": 220.01378380000824,
+      "elapsed": 168.27300919999834,
       "history": [
         1.5680113972540175,
         1.5456538923019156,
@@ -682,7 +686,7 @@
       "feasible": true,
       "n_evaluations": 108540,
       "n_generations": 600,
-      "elapsed": 229.42745950000244,
+      "elapsed": 176.07696219999343,
       "history": [
         1.5334277000743266,
         1.5334277000743266,
@@ -1293,7 +1297,7 @@
       "feasible": true,
       "n_evaluations": 108540,
       "n_generations": 600,
-      "elapsed": 294.6070701999997,
+      "elapsed": 195.0625100999896,
       "history": [
         2.1408938907399504,
         2.1408938907399504,
@@ -1904,7 +1908,7 @@
       "feasible": true,
       "n_evaluations": 108540,
       "n_generations": 600,
-      "elapsed": 247.43818110000575,
+      "elapsed": 175.58315920000314,
       "history": [
         2.5823877306641014,
         2.3980397288961717,
@@ -2515,7 +2519,7 @@
       "feasible": true,
       "n_evaluations": 108540,
       "n_generations": 600,
-      "elapsed": 292.7351134000055,
+      "elapsed": 206.94537069999205,
       "history": [
         2.2212288298011815,
         2.2212288298011815,
@@ -3122,7 +3126,7 @@
     }
   ],
   "best_seed": 4,
-  "elapsed": 1284.2216080000217,
+  "elapsed": 921.9410113999766,
   "n_evaluations": 542700,
   "seed_spread": 0.09357014458257591,
   "n_feasible_seeds": 5,
