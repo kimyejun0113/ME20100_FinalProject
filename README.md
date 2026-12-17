@@ -1,5 +1,7 @@
 # ME20100 Final Project
 
+[![tests](https://github.com/kimyejun0113/ME20100_FinalProject/actions/workflows/tests.yml/badge.svg)](https://github.com/kimyejun0113/ME20100_FinalProject/actions/workflows/tests.yml)
+
 **How much mechanism complexity is worth it? Design optimization and performance limits of a motor-driven jumping leg**
 
 The short report is [`REPORT.md`](REPORT.md) (and `REPORT.pdf`); this file is the full documentation.
