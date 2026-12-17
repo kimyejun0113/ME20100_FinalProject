@@ -114,7 +114,10 @@ def test_leg_still_pushing_at_the_time_limit_does_not_count_as_a_jump():
     assert stuck.normal_force[-1] > 1.0          # still pushing
     assert stuck.height == 0.0 and 0.0 < stuck.stroke_left < 1.0
     finished = simulate_jump(leg, t_max=5.0)
-    assert finished.took_off and finished.height > 0.0 and finished.stroke_left == 0.0
+    assert finished.took_off and finished.height > 0.0
+    # The stroke-end event is located to rounding error, not exactly
+    # (1.6e-16 on Linux, 0.0 on Windows): never compare floats with ==.
+    assert finished.stroke_left == pytest.approx(0.0, abs=1e-9)
 
     problem = DesignProblem("fourbar", params=slow)
     evaluation = problem.evaluate(problem.encode(FOURBAR))
