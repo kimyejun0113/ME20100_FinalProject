@@ -117,4 +117,4 @@ def test_problem_without_feasible_designs_is_reported_not_crashed():
     result = optimize(problem, seed=0, population=6, max_generations=3)
     assert not result.feasible
     assert result.cost >= 1.0
-    assert "C5_extension" in problem.evaluate(result.x).reasons
+    assert "C5a_stroke" in problem.evaluate(result.x).reasons

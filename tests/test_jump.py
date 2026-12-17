@@ -9,6 +9,7 @@ import pytest
 
 from linkjump.jump import simulate_jump
 from linkjump.legs import LegParameters, build_leg
+from linkjump.problem import DesignProblem
 from tests.designs import FOURBAR, SINGLE_LINK, SIXBAR, SPRING
 from tests.reference_1dof import ReferenceLeg
 
@@ -98,6 +99,27 @@ def test_motor_too_weak_to_lift_is_reported_as_collapsed():
     _, jump = tight_jump("single_link", SINGLE_LINK, weak)
     assert jump.end_reason == "collapsed"
     assert jump.height == 0.0 and jump.stance_rise < 0.0
+
+
+def test_leg_still_pushing_at_the_time_limit_does_not_count_as_a_jump():
+    """Regression test: with a motor 20x too slow for this gearing the leg
+    needs 2.2 s for its stroke, so at the 1 s limit it is still pushing on
+    the ground. That is not a take-off: the height must be 0 and the design
+    problem must reject the design (C8). Given more time, the same leg ends
+    its stroke and does jump."""
+    slow = LegParameters(no_load_speed=1.0)
+    leg = build_leg("fourbar", FOURBAR, slow)
+    stuck = simulate_jump(leg)                  # t_max = 1 s
+    assert stuck.end_reason == "timeout" and not stuck.took_off
+    assert stuck.normal_force[-1] > 1.0          # still pushing
+    assert stuck.height == 0.0 and 0.0 < stuck.stroke_left < 1.0
+    finished = simulate_jump(leg, t_max=5.0)
+    assert finished.took_off and finished.height > 0.0 and finished.stroke_left == 0.0
+
+    problem = DesignProblem("fourbar", params=slow)
+    evaluation = problem.evaluate(problem.encode(FOURBAR))
+    assert not evaluation.feasible and evaluation.reasons == ["C8_takeoff"]
+    assert 1.0 < evaluation.cost < 2.0
 
 
 def test_stronger_motor_jumps_higher():

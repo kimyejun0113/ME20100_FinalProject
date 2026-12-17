@@ -1,4 +1,6 @@
-numpy
-scipy
-matplotlib
-pytest
+# Versions the results in results/ were produced and tested with (Python 3.12.4).
+# Newer versions should work; these reproduce the saved numbers exactly.
+numpy==1.26.4
+scipy==1.13.1
+matplotlib==3.8.4
+pytest==7.4.4

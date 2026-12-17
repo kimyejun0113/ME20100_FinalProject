@@ -11,8 +11,10 @@ follow from an infeasible design towards the feasible region.
                      [transmission_min_deg, 180 - transmission_min_deg]
     C3 box           all joints and the foot stay inside the size box (fixed to the trunk)
     C4 foot slide    horizontal foot travel <= slide_ratio * trunk rise
-    C5 extension     the leg extends monotonically and by at least `min_stroke`
-    C6 ground        no joint dips below the ground
+    C5a stroke       the trunk rises by at least `min_stroke` over the stroke
+    C5b leverage     the leg extends monotonically: leverage dy/dtheta stays
+                     at least `min_leverage` at every pose
+    C6 ground        no joint comes closer to the ground than `ground_clearance`
     C7 torque        the motor can hold the leg still at every pose of the
                      stroke (so it can crouch slowly and wind up the spring
                      on its own) and can start the motion from the crouch
@@ -44,6 +46,7 @@ class DesignLimits:
     slide_ratio: float = 0.10
     min_stroke: float = 0.03               # m
     min_leverage: float = 0.005            # m/rad
+    ground_clearance: float = 0.0          # m, how far every joint must stay above the ground
     exempt: tuple[str, ...] = ()           # names of checks to skip
 
 
@@ -144,14 +147,12 @@ def check_design(leg: Leg, limits: DesignLimits = DesignLimits(),
     slide = np.ptp(sweep.foot_x)
     limit("C4_foot_slide", (limits.slide_ratio * max(rise, 0.0) - slide) / limits.min_stroke)
 
-    stroke_margin = (rise - limits.min_stroke) / limits.min_stroke
-    leverage_margin = (np.min(sweep.leverage) - limits.min_leverage) / limits.min_leverage
-    violations["C5_extension"] = max(0.0, -stroke_margin) + max(0.0, -leverage_margin)
-    margins["C5_extension"] = float(min(stroke_margin, leverage_margin))
+    limit("C5a_stroke", (rise - limits.min_stroke) / limits.min_stroke)
+    limit("C5b_leverage", (np.min(sweep.leverage) - limits.min_leverage) / limits.min_leverage)
 
     # The foot (last joint) is on the ground by construction; check the others.
     lowest = np.min(y[:, :-1] + sweep.trunk_height[:, None], initial=np.inf)
-    limit("C6_ground", min(lowest + 1e-9, y_max - y_min) / (y_max - y_min))
+    limit("C6_ground", min(lowest - limits.ground_clearance + 1e-9, y_max - y_min) / (y_max - y_min))
 
     torque = holding_torque_profile(leg, sweep)
     result.holding_torque = float(torque[0])

@@ -120,7 +120,7 @@ def test_each_limit_reports_its_own_violation():
     assert violated(FOURBAR, transmission_min_deg=89.0) == ["C2_transmission"]
     assert violated(FOURBAR, box=(-0.01, 0.01, -0.01, 0.01)) == ["C3_box"]
     assert violated(FOURBAR, slide_ratio=0.0) == ["C4_foot_slide"]
-    assert violated(FOURBAR, min_stroke=1.0) == ["C5_extension"]
+    assert violated(FOURBAR, min_stroke=1.0) == ["C5a_stroke"]
     assert violated(FOURBAR, params=LegParameters(stall_torque=0.05)) == ["C7_torque"]
 
 
@@ -148,7 +148,7 @@ def test_margins_of_a_feasible_design_are_positive():
     result = check_design(build_leg("fourbar", FOURBAR), LIMITS)
     assert result.ok
     assert set(result.margins) >= {"C0_travel", "C2_transmission", "C3_box", "C4_foot_slide",
-                                   "C5_extension", "C6_ground", "C7_torque"}
+                                   "C5a_stroke", "C5b_leverage", "C6_ground", "C7_torque"}
     assert all(value >= 0.0 for value in result.margins.values())
 
 

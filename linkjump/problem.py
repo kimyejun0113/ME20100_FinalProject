@@ -12,6 +12,14 @@ because a design that fails early cannot even be checked further:
     10 + violation           the leg jams somewhere along the stroke (or C0)
      1 + sum of violations   the leg moves, but breaks one or more limits
 
+One requirement can only be checked by the jump simulation itself:
+
+    C8 take-off   the stance ends with the foot leaving the ground (liftoff
+                  or the end of the stroke) within `t_max` = 1 s. A leg whose
+                  motor is too slow or too weak for its gearing is still
+                  pushing after 1 s (or is pushed back): it does not jump.
+                  Violation = fraction of the crank travel left unused.
+
 Objectives
 ----------
 "jump"   maximize the jump height from the dynamic simulation.
@@ -111,6 +119,11 @@ class DesignProblem:
                                 start_static_force=float(force[0]))
         if self.objective == "jump" or simulate:
             evaluation.jump = simulate_jump(leg, rtol=self.rtol if rtol is None else rtol)
+            if self.objective == "jump" and not evaluation.jump.took_off:
+                violation = max(evaluation.jump.stroke_left, 1e-6)
+                evaluation.cost, evaluation.feasible = 1.0 + violation, False
+                evaluation.reasons = ["C8_takeoff"]
+                return evaluation
         evaluation.cost = (-evaluation.jump.height if self.objective == "jump"
                            else -evaluation.min_static_force)
         return evaluation

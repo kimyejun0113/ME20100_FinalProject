@@ -1,5 +1,5 @@
 {
-  "description": "Full design study: how should the leg linkage of a small jumping robot be shaped, how close does it get to the theoretical best, and what limits it; how the answer depends on the design limits and on the motor model.",
+  "description": "Full design study: how much mechanism complexity is worth it for the leg of a small motor-driven jumping robot; how close each linkage gets to a point-mass benchmark, what limits it, how the answer depends on the design limits and the motor model, and what it costs to make the optimum survive manufacturing errors.",
   "parameters": {
     "trunk_mass": 1.0,
     "trunk_inertia": 0.01,
@@ -83,6 +83,29 @@
       "spring": true,
       "parameters": {
         "motor_brakes": true
+      },
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "name": "fourbar_robust",
+      "label": "Four-bar, margins on every limit",
+      "topology": "fourbar",
+      "objective": "jump",
+      "limits": {
+        "transmission_min_deg": 42.0,
+        "box": [
+          -0.069,
+          0.069,
+          -0.244,
+          0.044
+        ],
+        "slide_ratio": 0.03,
+        "min_leverage": 0.013,
+        "ground_clearance": 0.018
       },
       "seeds": [
         0,
@@ -245,7 +268,8 @@
       "fourbar_spring",
       "fourbar_spring_brake",
       "fourbar_transmission_35",
-      "fourbar_transmission_40"
+      "fourbar_transmission_40",
+      "fourbar_robust"
     ]
   }
 }

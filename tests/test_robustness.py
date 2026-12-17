@@ -6,8 +6,9 @@ import pytest
 
 from linkjump.feasibility import DesignLimits
 from linkjump.problem import DesignProblem
-from linkjump.robustness import jump_of, monte_carlo, perturbed_variables, physical_excess, sensitivities
-from linkjump.study import design_limits, leg_parameters, sensitivity_per_unit
+from linkjump.robustness import (jump_of, monte_carlo, perturbed_variables, physical_excess,
+                                 physical_margin, sensitivities, sensitivity_per_unit, worst_case)
+from linkjump.study import design_limits, leg_parameters
 
 from .designs import FOURBAR, SINGLE_LINK
 
@@ -59,6 +60,45 @@ def test_physical_excess_undoes_the_normalized_margins():
     assert physical_excess("C4_foot_slide", -0.1, limits, 2.0) == pytest.approx((3.0, "mm"))
     assert physical_excess("C7_torque", -0.05, limits, 2.0) == pytest.approx((0.1, "N m"))
     assert physical_excess("C3_box", 0.2, limits, 2.0)[0] == 0.0   # not exceeded
+
+
+def test_each_part_of_the_extension_limit_has_its_own_unit():
+    """Regression test: a leg with plenty of stroke but too little leverage
+    used to be reported as 'stroke short by x mm'."""
+    limits = DesignLimits(min_stroke=0.03, min_leverage=0.005)
+    assert physical_margin("C5a_stroke", -0.1, limits, 2.0) == pytest.approx((-3.0, "mm"))
+    assert physical_margin("C5b_leverage", -0.2, limits, 2.0) == pytest.approx((-1.0, "mm/rad"))
+    assert physical_margin("C2_transmission", 0.0, limits, 2.0) == pytest.approx((0.0, "deg"))
+    assert physical_margin("C0_travel", 1.0, DesignLimits(min_crank_travel=np.radians(10)), 2.0) \
+        == pytest.approx((10.0, "deg"))
+
+
+def test_worst_case_with_zero_tolerance_is_the_nominal_design():
+    result = worst_case(DesignProblem("fourbar"), FOURBAR, length_tolerance=0.0, angle_tolerance=0.0,
+                        max_exhaustive=0)
+    for entry in result["limits"].values():
+        assert entry["worst_corner"] == pytest.approx(entry["nominal"], abs=1e-9)
+    assert result["height_worst_corner"] == pytest.approx(result["height_nominal"], rel=1e-12)
+
+
+def test_linear_stack_up_finds_the_worst_of_all_corners():
+    """For small errors the margins are close to linear, so the corner the
+    linearization picks must be the worst of all 2^9 corners, and the linear
+    prediction must be close to its exact value. The corners must also be at
+    least as bad as any random sample inside the tolerance box."""
+    problem = DesignProblem("fourbar")
+    result = worst_case(problem, FOURBAR, length_tolerance=0.1e-3, angle_tolerance=np.radians(0.2))
+    assert result["corners"] == 2 ** 9 and result["unbuildable_corners"] == 0
+    transmission = result["limits"]["C2_transmission"]
+    assert transmission["unit"] == "deg"
+    assert transmission["worst_corner"] == pytest.approx(transmission["all_corners_worst"], abs=1e-6)
+    loss = transmission["nominal"] - transmission["worst_corner"]
+    assert loss > 0.0
+    assert transmission["nominal"] - transmission["predicted"] == pytest.approx(loss, rel=0.1)
+    samples = monte_carlo(problem, FOURBAR, samples=20, length_tolerance=0.1e-3,
+                          angle_tolerance=np.radians(0.2), seed=1)
+    worst_sampled = samples["exceeded"].get("C2_transmission", {"worst": -np.inf})["worst"]
+    assert -transmission["all_corners_worst"] >= worst_sampled - 1e-9
 
 
 def test_case_overrides_replace_single_limits_and_parameters():

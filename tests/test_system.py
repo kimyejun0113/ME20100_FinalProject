@@ -99,6 +99,6 @@ def test_F2_impossible_limits_end_with_a_reason_not_a_crash(tmp_path):
     summary = run_study(config, tmp_path, workers=2, log=messages.append)
     record = summary["records"][0]
     assert not record["feasible"]
-    assert "C5_extension" in record["reasons"]
+    assert "C5a_stroke" in record["reasons"]
     assert any("no feasible design found" in message for message in messages)
     assert "no feasible design" in (tmp_path / "summary.md").read_text(encoding="utf-8")

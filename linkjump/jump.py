@@ -8,11 +8,19 @@ simulation ends at the first of:
     liftoff      the ground force drops to zero (the ground cannot pull)
     stroke_end   the crank reaches the end of its travel (mechanical stop)
     collapsed    the motor is too weak and the crank is driven backwards
-    timeout      nothing happened within `t_max`
+    timeout      the leg is still pushing on the ground after `t_max`
+
+Only the first two are a jump. After "collapsed" or "timeout" the foot is
+still on the ground (with "timeout" the leg is still pushing), so the
+centre-of-mass velocity at that moment is not a take-off velocity and the
+jump height is reported as 0; `DesignProblem` rejects such a design (C8).
 
 Flight phase
 ------------
-Once nothing pushes on the ground, the only external force is gravity, so the
+At "stroke_end" the crank hits a mechanical stop while the foot may still
+press on the ground. The model assumes the stop is rigid and the foot leaves
+the ground at that instant; the impact itself is not simulated. Once nothing
+pushes on the ground, the only external force is gravity, so the
 centre of mass of the whole robot follows a ballistic path no matter what the
 leg does (the stop at the end of the stroke is an internal impact and does not
 change the total momentum either). The apex therefore follows directly from
@@ -22,6 +30,8 @@ needed.
 Jump height
 -----------
     height      = v_com^2 / (2 g)        rise of the centre of mass in flight
+                                         (not the clearance of the foot, which
+                                         also depends on the leg pose in flight)
     stance_rise = rise of the centre of mass while the foot is on the ground
     apex_rise   = stance_rise + height   total rise from the crouched pose
 
@@ -41,6 +51,7 @@ from .dynamics import Trajectory, accelerations, simulate
 from .legs import Leg
 
 END_REASONS = ("liftoff", "stroke_end", "collapsed")
+TAKEOFF_REASONS = ("liftoff", "stroke_end")   # the stance ended with the foot leaving the ground
 BACKDRIVE_TOLERANCE = 1e-3  # rad the crank may move backwards before "collapsed"
 
 
@@ -57,6 +68,11 @@ class JumpResult:
     energy_error: float          # J, |energy change - work| at end of stance
     normal_force: np.ndarray     # N, at every trajectory sample
     trajectory: Trajectory
+    stroke_left: float = 0.0     # fraction of the crank travel not yet used at the end of stance
+
+    @property
+    def took_off(self) -> bool:
+        return self.end_reason in TAKEOFF_REASONS
 
 
 def simulate_jump(leg: Leg, rtol: float = 1e-8, atol: float = 1e-10,
@@ -90,7 +106,10 @@ def simulate_jump(leg: Leg, rtol: float = 1e-8, atol: float = 1e-10,
     stance_rise = (model.center_of_mass(trajectory.q[-1])[1]
                    - model.center_of_mass(trajectory.q[0])[1])
     takeoff_velocity = model.com_velocity(trajectory.v[-1])[1]
-    height = max(takeoff_velocity, 0.0) ** 2 / (2.0 * leg.params.gravity)
+    height = (max(takeoff_velocity, 0.0) ** 2 / (2.0 * leg.params.gravity)
+              if end_reason in TAKEOFF_REASONS else 0.0)
+    travel = leg.crank_end - leg.crank_start
+    stroke_left = float(np.clip((leg.crank_end - trajectory.q[-1, i_crank]) / travel, 0.0, 1.0))
     normal_force = -trajectory.lam[:, contact_rows.start]
 
     return JumpResult(
@@ -105,4 +124,5 @@ def simulate_jump(leg: Leg, rtol: float = 1e-8, atol: float = 1e-10,
         energy_error=float(abs(trajectory.energy_balance_error(model)[-1])),
         normal_force=normal_force,
         trajectory=trajectory,
+        stroke_left=stroke_left,
     )
