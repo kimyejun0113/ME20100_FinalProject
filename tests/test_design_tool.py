@@ -111,9 +111,19 @@ def test_window_updates_the_prediction():
         app.update_screen()
         assert sum(r["passes"] for r in app.screen) < passing
         assert len(app.table.get_children()) == len(app.catalog)
+        app.tabs.select(1)
         app.motor_values["trunk_mass"].set(2.8)       # heavier than any robot of the data
         app.update_prediction()
-        assert "outside the data: trunk_mass" in app.prediction_text.get("1.0", "end")
+        assert "outside the data: trunk_mass" in app.estimate.cget("text")
+        # a saved design opens without optimizing, and its jump can be played
+        app.open_path(next(iter(app.gallery.values())))
+        assert app.current["result"]["record"]["feasible"]
+        player = app.player
+        assert player.times[0] == 0.0 and player.times[-1] == pytest.approx(player.duration)
+        player.scrubbed(len(player.times) - 1)          # the last frame: landed again
+        assert not player.playing and player.frame == len(player.times) - 1
+        apex = max(point[1] for point in player.trail)
+        assert apex - player.trail[0][1] > app.current["result"]["record"]["metrics"]["height"]
     finally:
         root.destroy()
 

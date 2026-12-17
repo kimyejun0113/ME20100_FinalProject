@@ -123,6 +123,13 @@
       "max_abs": 0.03613287814372835
     }
   },
+  "motor": {
+    "name": "30W-30",
+    "peak_power": 30,
+    "mass": 0.403,
+    "stall_torque": 4.0,
+    "no_load_speed": 30.0
+  },
   "tolerance": {
     "length_tolerance": 0.0005,
     "angle_tolerance_deg": 1.0,

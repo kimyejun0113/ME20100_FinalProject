@@ -416,12 +416,19 @@ python scripts/make_report_pdf.py
 ```
 
 **Design the leg (and choose the motor) for your own robot** (section 6.9).
-In a window: tab "Target jump" (jump height to reach, body mass without
-motor, leg size, tolerances; the motor screening updates at once; "Design"
-optimizes the leg for the chosen motor and checks it against manufacturing
-errors in a few minutes) or tab "Given motor" (the instant prediction for a
-motor; "Optimize + check"). "Save..." writes `design.json`, `leg.png` and
-`jump.gif`:
+In a window. Left, the inputs: mode "Target jump" (jump height to reach,
+body mass without motor, leg size, tolerances; the motor screening and the
+instant estimate update while a slider moves) or mode "Given motor".
+"Design the leg" optimizes the leg and checks it against manufacturing errors
+(2 to 3 minutes). "Open a design" shows a saved design at once, without
+optimizing (the example of section 6.9, the designs of the study, or a saved
+`design.json`). Right, the page "Leg & jump" shows the key numbers (motor,
+jump, stroke, buildable or not) and plays the jump in slow motion (play,
+pause, drag the time slider); "Motor screening" shows the predicted jump of
+every catalog motor; "Report" the full text. "Save design..." writes
+`design.json`, `leg.png` and `jump.gif`:
+
+![design tool window](docs/app.png)
 
 ```
 python -m linkjump.app

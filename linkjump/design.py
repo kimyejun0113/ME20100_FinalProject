@@ -241,6 +241,7 @@ def design_for_target(target: float, body_mass: float, size_scale: float = 1.0,
                       "elapsed": record["elapsed"], "runs": record["runs"]})
         log(f"  optimized jump {1000 * height:.1f} mm (predicted {1000 * row['expected']:.1f} mm)")
         if height >= target:
+            result["motor"] = row["motor"]
             log("checking manufacturing errors ...")
             result["tolerance"] = tolerance_check(result, length_tolerance, angle_tolerance_deg)
             return {"target": target, "body_mass": body_mass, "size_scale": size_scale, "screen": rows,
@@ -360,8 +361,8 @@ def save(result: dict, prediction: dict, output: Path, animation: bool = True) -
 
     output.mkdir(parents=True, exist_ok=True)
     record = result["record"]
-    data = {"record": record, "prediction": dict(prediction),
-            **({"tolerance": result["tolerance"]} if "tolerance" in result else {})}
+    data = {"record": record, "prediction": dict(prediction or {}),
+            **{key: result[key] for key in ("motor", "tolerance") if key in result}}
     paths = [output / "design.json"]
     paths[0].write_text(json.dumps(data, indent=2), encoding="utf-8")
     if not record["feasible"]:
