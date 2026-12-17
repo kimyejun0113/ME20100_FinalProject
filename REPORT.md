@@ -86,7 +86,8 @@ a mechanism means writing one builder function; the solver does not change.
   is checked against an exhaustive 61 x 61 grid.
 * **System**: the complete pipeline on a small configuration; saved designs
   re-simulated from their files; same seed, same result; 100x tighter
-  tolerance changes the height by < 1e-5 %.
+  tolerance changes the height by < 1e-5 %. GitHub Actions runs all tests on
+  Linux and Windows from a clean install of the pinned `requirements.txt`.
 
 **Validation of the results**: every design is compared with the point-mass
 benchmark; seeds are compared with each other; the final code gives the same
@@ -169,6 +170,19 @@ everything by three or five, on purpose (they exposed the stuck runs).
 small-matrix code (about 40 `rotation` calls per right-hand side). Evaluating
 all joints with array operations (`compiled.py`, checked against the original
 to 1e-13) made an evaluation 2.8x (four-bar) to 3.6x (six-bar) faster.
+
+Two choices were checked by measurement (`scripts/benchmark.py`). **Integrator:**
+at the accuracy used (height error about 1e-10), DOP853 needs 43 ms per jump,
+LSODA 1.4x, RK45 1.8x and the implicit Radau 6x as long: the motion is smooth
+and not stiff, so high-order explicit steps win. rtol 1e-8 is more than the
+optimizer needs; 1e-6 would have saved about 20 % of an evaluation.
+**Parallelism:** 16 processes are not 16 times faster. On a fixed batch of
+designs the speed-up is 5.7: the workers are busy 93 % of the time, but each
+evaluation takes 2.6x longer, because the extra processes run on efficiency
+cores and hyper-threads and share one power budget. Differential evolution
+reaches 4.3, since each generation waits for its slowest evaluation. Every
+worker count gives the same design. Beyond 8 processes little is gained
+(figure and tables: README section 7).
 
 ## 7. Conclusions and limitations
 

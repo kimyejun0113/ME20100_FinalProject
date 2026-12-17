@@ -103,8 +103,12 @@ def simulate(
     rtol: float = 1e-10,
     atol: float = 1e-12,
     stabilization: tuple[float, float] = DEFAULT_STABILIZATION,
+    method: str = "DOP853",
 ) -> Trajectory:
     """Integrate the model from t = 0 until `t_end` or a terminal event.
+
+    `method` is a scipy.integrate.solve_ivp method; DOP853 is used everywhere,
+    the others only to compare integrators (scripts/benchmark.py).
 
     `events` are functions f(t, q, v) whose zero crossings are located by the
     integrator. Give a function the attributes `terminal = True` and/or
@@ -126,7 +130,7 @@ def simulate(
         rhs,
         (0.0, t_end),
         np.concatenate([q0, v0, [0.0]]),
-        method="DOP853",
+        method=method,
         dense_output=True,
         events=[_wrap_event(event, n) for event in events] or None,
         rtol=rtol,

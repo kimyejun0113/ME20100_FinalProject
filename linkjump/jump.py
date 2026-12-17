@@ -76,7 +76,7 @@ class JumpResult:
 
 
 def simulate_jump(leg: Leg, rtol: float = 1e-8, atol: float = 1e-10,
-                  t_max: float = 1.0, n_out: int = 101) -> JumpResult:
+                  t_max: float = 1.0, n_out: int = 101, method: str = "DOP853") -> JumpResult:
     model = leg.model
     contact_rows = model.constraint_rows(leg.contact)
     i_crank = 3 * leg.crank.index + 2
@@ -99,7 +99,7 @@ def simulate_jump(leg: Leg, rtol: float = 1e-8, atol: float = 1e-10,
 
     trajectory = simulate(model, leg.q0, np.zeros(model.n_coords), t_max, n_out=n_out,
                           events=(ground_force, stroke_remaining, backdriven),
-                          rtol=rtol, atol=atol)
+                          rtol=rtol, atol=atol, method=method)
     end_reason = ("timeout" if trajectory.terminal_event is None
                   else END_REASONS[trajectory.terminal_event])
 

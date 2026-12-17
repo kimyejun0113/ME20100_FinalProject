@@ -48,10 +48,23 @@ with known answers: the pendulum period, the closed-form four-bar position,
 and above all the independent one-coordinate model.
 
 **Why DOP853?**
-The motion is smooth and short (0.2 s). An 8th-order adaptive Runge-Kutta
-method reaches 1e-8 relative accuracy in about 340 right-hand-side evaluations,
-and its dense output locates the take-off event precisely. Tightening the
-tolerance 100x changes the height by less than 1e-5 % (`results/summary.md`).
+The motion is smooth, short (0.2 s) and not stiff. It was measured
+(`scripts/benchmark.py`, README section 7): for a height error of about
+1e-10, DOP853 needs 596 right-hand sides and 43 ms, LSODA 60 ms, RK45 77 ms and
+the implicit Radau 257 ms. An implicit method pays for Jacobians and linear
+solves that a non-stiff problem does not need. Dense output locates the
+take-off event precisely, and tightening the tolerance 100x changes the height
+by less than 1e-5 % (`results/summary.md`).
+
+**Why 16 processes, if they give only 4 to 6 times the speed?**
+Measured: on a fixed batch of designs the workers are busy 93 % of the time, so
+the program does not wait; but each evaluation takes 2.6 times longer with 16
+processes than with one. The laptop processor has 4 performance cores (two
+threads each), 8 efficiency cores and 2 low-power cores, all on one power
+budget: the clock drops as more cores work. Differential evolution loses a
+little more because a generation waits for its slowest design. 16 processes are
+still the fastest setting (7.8 s against 8.9 s with 8), and the result is the
+same for every number of processes.
 
 ## The design question
 

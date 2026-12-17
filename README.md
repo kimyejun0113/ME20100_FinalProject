@@ -302,6 +302,8 @@ configs/*.json
 | `study.py` | Run all cases of a configuration (including the size and limit sweeps), compare with the theory, check the motor model and manufacturing errors, save results. Command-line entry point. |
 | `summary.py` | Turn a finished study into the Markdown tables of `summary.md` (reads results only; simulates nothing). |
 | `plots.py`, `animate.py` | Figures and animation from saved designs. |
+| `scripts/profile_evaluation.py`, `scripts/benchmark.py` | Profiling of one evaluation; integrator comparison and parallel speed-up (section 7). |
+| `scripts/make_report_pdf.py` | `REPORT.md` to `REPORT.pdf`. |
 
 ### What the components hand to each other
 
@@ -350,7 +352,9 @@ Python 3.10 or newer.
 pip install -r requirements.txt
 ```
 
-Run the tests (about 2 minutes; add `-m "not slow"` to skip the long ones):
+Run the tests (about 2 minutes; add `-m "not slow"` to skip the long ones).
+GitHub Actions runs them on every push, on Linux and Windows, from a clean
+install of `requirements.txt` (`.github/workflows/tests.yml`):
 
 ```
 pytest
@@ -382,10 +386,14 @@ already exist (the time of replaced cases is taken out of the total):
 python -m linkjump.study --cases fourbar_transmission_35,fourbar_slide_5
 ```
 
-Profile one design evaluation:
+Profile one design evaluation; compare integrators and measure the parallel
+speed-up (section 7); rebuild `REPORT.pdf` from `REPORT.md` (needs Chrome or
+Edge and the `markdown` package):
 
 ```
 python scripts/profile_evaluation.py
+python scripts/benchmark.py
+python scripts/make_report_pdf.py
 ```
 
 Simulate one design in Python:
@@ -810,7 +818,9 @@ seeds; the table gives every run.
 
 ## 7. Computation time and profiling
 
-Measured on a PC with 18 logical CPU cores, Python 3.12, 16 worker processes.
+Measured on a laptop with an Intel Core Ultra 5 125H (4 performance cores with
+two threads each, 8 efficiency cores, 2 low-power cores: 18 threads), on mains
+power, Python 3.12, 16 worker processes.
 
 | | |
 |---|---|
@@ -884,6 +894,64 @@ number of right-hand-side evaluations (341 for the four-bar jump) is already
 small because of the 8th-order integrator, so further gains would have to come
 from the per-call overhead of NumPy on these small matrices (12 to 21
 unknowns), for example with compiled code. That was not needed.
+
+### Two choices checked by measurement (`scripts/benchmark.py`)
+
+`python scripts/benchmark.py` (about 10 minutes) measures both; full tables in
+`results/benchmark.md`.
+
+![benchmark](results/figures/benchmark.png)
+
+**Which integrator?** The optimized four-bar jump with four `solve_ivp`
+methods at rtol 1e-4 to 1e-10, error of the height against DOP853 at 1e-13
+(left figure). For the accuracy the study uses (about 1e-10):
+
+| Method | rtol needed | Right-hand sides | Time [ms] | vs DOP853 |
+|---|---|---|---|---|
+| **DOP853** (8th-order Runge-Kutta, used) | 1e-8 | 596 | 43 | 1.0x |
+| LSODA (switches between Adams and BDF) | 1e-10 | 613 | 60 | 1.4x |
+| RK45 (5th-order Runge-Kutta) | 1e-9 | 1010 | 77 | 1.8x |
+| Radau (implicit, for stiff problems) | 1e-8 | 2537 | 257 | 6.0x |
+
+* A high-order explicit method wins because the motion is smooth and not
+  stiff: the fastest time scale (Baumgarte 1/20 s, motor) is long compared
+  with the step. The implicit Radau pays for Jacobians and linear solves it
+  does not need. At low accuracy (1e-6) RK45 is as fast as DOP853.
+* **Judgment:** rtol 1e-8 is more than the optimization needs (the error is
+  8e-11, while seeds differ by 1e-3). rtol 1e-6 (error 3e-8) would make the
+  jump simulation 30 % faster, about 20 % of a whole evaluation. It was kept
+  because the validation tests check the energy balance and the take-off time
+  far below 1e-6, and the saved results would change in their last digits.
+
+**Do 16 processes give 16 times the speed?** No. Measured with 1 to 16
+worker processes, (a) on a fixed batch of 640 feasible designs, each timed
+inside its worker, and (b) on a 30-generation run of differential evolution
+as in the study (right figure):
+
+| Workers | Batch: speed-up | Batch: time per evaluation | Batch: workers busy | Differential evolution: speed-up |
+|---|---|---|---|---|
+| 1 | 1.0 | 49 ms | 100 % | 1.0 |
+| 2 | 1.9 | 51 ms | 100 % | 1.7 |
+| 4 | 3.1 | 63 ms | 99 % | 2.7 |
+| 8 | 4.7 | 82 ms | 99 % | 3.8 |
+| 16 | 5.7 | 129 ms | 93 % | 4.3 |
+
+* **The program is not the limit, the processor is.** With 16 processes the
+  workers are busy 93 % of the time, but every evaluation takes 2.6 times
+  longer: the extra processes run on efficiency cores and on the second
+  thread of a performance core, and all cores share one power budget, so the
+  clock drops as more of them work. 16 x (49 / 129) x 0.93 = 5.7.
+* **Differential evolution loses a little more** (4.3 instead of 5.7): every
+  generation of 150 designs waits for its slowest evaluation, and evaluations
+  differ by a factor of 50 (an infeasible design is rejected in a few
+  milliseconds, a feasible one is simulated).
+* **Every worker count gives the same design**, bit for bit
+  (`updating="deferred"`), so the number of processes changes only the time.
+* **Judgment:** beyond 8 processes little is gained (3.8 -> 4.3). Running the
+  seeds of a case at the same time (say 5 seeds x 3 processes) instead of one
+  after another would avoid part of the waiting; this would change only the
+  time, not the results, and was not done. Repeated measurements differ by
+  about 10 % (temperature, background load).
 
 ## 8. Differences from the proposal
 
