@@ -443,7 +443,7 @@ class DesignApp:
         self.run_button = ttk.Button(left, text="Design the leg", style="Accent.TButton", command=self.start)
         self.run_button.grid(row=4, column=0, sticky="ew", pady=(12, 0))
         ttk.Label(left, text="Optimizes the leg with the full simulation and checks it against manufacturing "
-                             "errors: 2 to 3 minutes.", style="Muted.TLabel", wraplength=width).grid(
+                             "errors: 2 to 3 minutes with 16 processes.", style="Muted.TLabel", wraplength=width).grid(
             row=5, column=0, sticky="w", pady=(3, 0))
         self.progress = ttk.Progressbar(left, mode="determinate")
         self.progress.grid(row=6, column=0, sticky="ew", pady=(6, 0))
@@ -616,15 +616,15 @@ class DesignApp:
                 best = passing[0]
                 text = (f"Lightest motor that reaches {v['target_mm']:.0f} mm: {best['motor']['name']} "
                         f"({best['motor']['mass']:.2f} kg)\n"
-                        f"predicted jump {1000 * best['expected']:.0f} mm, at least {1000 * best['lowest']:.0f} mm "
-                        f"with the model's largest error\n"
+                        f"predicted jump {1000 * best['expected']:.0f} mm ({1000 * best['lowest']:.0f} mm if off by "
+                        f"{100 * best['safety']:.1f} %); the simulation decides\n"
                         f"{len(passing)} of {len(self.screen)} motors pass (page 'Motor screening')")
         elif self.prediction is None:
             text = "Enter positive numbers."
         else:
             p = self.prediction
             text = (f"Jump height {1000 * p['height']:.1f} mm"
-                    + (f"\n(off by at most {100 * p['expected_error']['max_abs']:.1f} % on unseen robots)"
+                    + (f"\n(largest error on 8 test robots: {100 * p['expected_error']['max_abs']:.1f} %)"
                        if p.get("expected_error") else "")
                     + f"\nstroke {1000 * p['stroke']:.0f} mm, peak motor power {p['peak_power']:.1f} W"
                     + f"\npower limit of any leg {1000 * p['power_limited_height']:.0f} mm")

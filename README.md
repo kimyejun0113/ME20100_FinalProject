@@ -53,8 +53,8 @@ dimensions (a small change can make the linkage jam); motor and linkage
 interact, so the jump is only known by integrating the equations of motion;
 nine design rules (transmission angle, box, foot slide, stroke, ...) must hold
 at once, and none of 20 000 random four-bars met them all; one design
-evaluation is a multibody simulation (about 27 ms) and the study needed 6.3
-million of them; and an optimum sits on its limits, so manufacturing errors
+evaluation takes 27 ms on average (designs that break a rule are not
+simulated) and the study needed 6.3 million of them; and an optimum sits on its limits, so manufacturing errors
 of half a millimetre can break a rule.
 
 ## 2. How it works
@@ -116,9 +116,9 @@ rules and the three leg types optimized.
 * **Q4 More complexity did not pay.** The six-bar (7 more variables) jumps
   less; a 1.5x larger leg gains 0.1 mm; a well-chosen constant gear ratio is
   only 2 % below the four-bar.
-* **Q5 Energy storage does:** a spring wound up by the motor gives 7 to 9
-  times the jump, but the motor model (braking or free-wheeling above its
-  no-load speed) decides which design works.
+* **Q5 Energy storage does:** a spring wound up by the motor gives 6.6 times
+  the jump with an ordinary DC motor, which brakes above its no-load speed.
+  The 378 mm of the free-wheeling case need a clutch that disconnects the motor.
 * **Q6 Manufacturing.** +-0.5 mm, +-1 deg errors change the jump by < 1.5 %,
   but 80 % of built optimal four-bars break a rule. Margins on every active
   rule cost 5.5 % of the jump and pass all 512 tolerance corners.
@@ -131,7 +131,8 @@ rules and the three leg types optimized.
 | Performance | |
 |---|---|
 | screening 35 motors with the surrogate | 13 ms |
-| one surrogate prediction / one optimization | < 1 ms / about 1000 s |
+| one surrogate prediction | < 1 ms |
+| one optimization | about 1 min with 16 processes (about 1000 s of process time) |
 | full study (17 cases, 6.3 million design evaluations, 16 processes) | 2 h 58 min |
 | speed-up of the vectorized engine | 2.8x (four-bar) to 3.6x (six-bar) |
 | tests | 175 (unit, integration, system), on Linux and Windows in CI |
@@ -191,13 +192,17 @@ python -m linkjump.surrogate
 python scripts/profile_evaluation.py
 python scripts/benchmark.py
 python scripts/check_corner_heights.py   # jump at all 512 tolerance corners
+python scripts/check_rotor_inertia.py    # what a rotor inertia would change
 python scripts/make_report_pdf.py
 ```
 
 ## 6. Limits
 
 Planar model on a vertical rail; no friction, rotor inertia, landing or joint
-strength; rigid crank stop. The point-mass benchmark is exact only for a
+strength; rigid crank stop. The neglected rotor inertia matters for a real
+geared motor: with an assumed 0.01 kg m^2 at the crank the 100 mm example
+jumps only 91 mm, so the inertia of the chosen motor has to be added to the
+model before building a leg. The point-mass benchmark is exact only for a
 point mass. The design tool designs four-bars only; its surrogate is
 validated for stall torque 1-4 N m, no-load speed 10-40 rad/s, body mass
 0.5-2 kg and leg size 0.6-1.4 (outside, its larger extrapolation error is
@@ -205,3 +210,11 @@ used as margin); the motor catalog is an example made from a scaling rule,
 not real products. "Passes the tolerance check" means: meets the model's
 design rules at every corner of the given tolerance box. All limitations:
 technical report section 9.
+
+## 7. Use of AI tools
+
+The code, tests and documents were written with Claude Code (see the commit
+history); ChatGPT and other AI tools were used to review them. The topic and
+the direction of the project are the author's. The code was checked against
+analytical solutions, an independently derived model and a theory benchmark
+(section 5).

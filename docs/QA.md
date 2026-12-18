@@ -125,6 +125,14 @@ of them. For the design with margins and the 100 mm example the estimate found
 the true lowest corner (40.8 and 117.4 mm); for the highest jumper it did not
 (43.3 mm estimated, 43.1 mm true).
 
+**What does the missing rotor inertia change?**
+It is the largest gap between the model and a real motor. A rotor behind a
+gearbox acts on the crank with the gear ratio squared. With an assumed 0.01
+kg m^2 at the crank (`scripts/check_rotor_inertia.py`, saved designs, not
+optimized again) the four-bar still jumps 43.4 mm, but the 100 mm example only
+90.7 mm and the spring design for a braking motor 196 mm. The free-wheeling
+spring design needs a clutch that disconnects the rotor.
+
 **Is the design the global optimum? Is 3.6 % a guaranteed error?**
 Neither. Differential evolution returns the best design it has tried; several
 seeds and the point-mass benchmark are evidence that little is left, not a

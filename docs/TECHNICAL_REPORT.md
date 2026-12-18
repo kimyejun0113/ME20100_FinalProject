@@ -335,6 +335,7 @@ configs/*.json
 | `dataset.py` | Optimized four-bars for 40 robots (motor, body mass, leg size): the data of the surrogate model. |
 | `scripts/profile_evaluation.py`, `scripts/benchmark.py` | Profiling of one evaluation; integrator comparison and parallel speed-up (section 7). |
 | `scripts/check_corner_heights.py` | The jump simulated at all 512 tolerance corners of three designs (section 6.7). |
+| `scripts/check_rotor_inertia.py` | The saved designs with an assumed rotor inertia at the crank (section 9). |
 | `scripts/make_report_figures.py`, `scripts/make_report_pdf.py` | Figures of `REPORT.md`; `REPORT.md` to `REPORT.pdf`. |
 
 ### What the components hand to each other
@@ -426,6 +427,7 @@ Edge and the `markdown` package):
 python scripts/profile_evaluation.py
 python scripts/benchmark.py
 python scripts/check_corner_heights.py
+python scripts/check_rotor_inertia.py
 python scripts/make_report_pdf.py
 ```
 
@@ -719,7 +721,7 @@ depends on the motor model, so the spring case was optimized twice:
 | Kinetic energy at take-off | 3.81 J | 2.99 J |
 | Active limits | holding torque, foot slide, ground | holding torque, box, ground |
 
-* **A spring multiplies the jump by 7 to 9.** Both designs release about 4.4 J
+* **A spring multiplies the jump by 6.6 (braking motor) to 8.6 (free-wheeling).** Both designs release about 4.4 J
   in a fraction of a second, an average of 34 to 180 W from a 10 W motor: the
   spring removes the power limit, because the energy is stored beforehand.
 * **The free-wheeling design is a catapult.** The spring spins the crank up to
@@ -992,7 +994,7 @@ them.
 | Quadratic in log inputs, 15 coefficients | 1.6 % / 3.1 % | 2.9 % / 6.9 % | < 1 ms |
 | Neural network (8 tanh neurons, 5 networks) | 1.2 % / 2.6 % | 3.5 % / 9.1 % | 6 s |
 
-One optimization: about 1000 s of process time; one prediction: under 1 ms.
+One optimization: about 1000 s of process time (about 1 min with 16 processes); one prediction: under 1 ms.
 
 ![surrogate model](../results/figures/surrogate.png)
 
@@ -1246,7 +1248,24 @@ as in the study (right figure):
 * The trunk is on a vertical rail and the foot is frictionless, so balance and
   foot slip are not part of the problem.
 * The motor has no rotor inertia and no gearbox losses. With a real geared
-  motor the reflected rotor inertia would matter in a 0.2 s push.
+  motor the reflected rotor inertia (gear ratio squared times rotor inertia)
+  matters in a 0.2 s push. `python scripts/check_rotor_inertia.py` adds an
+  assumed inertia to the crank of the saved designs and simulates them again,
+  without optimizing again:
+
+  | Jump [mm] with a reflected inertia of | 0 | 0.001 | 0.003 | 0.01 kg m^2 |
+  |---|---|---|---|---|
+  | Single link | 34.5 | 29.4 | 23.2 | 14.1 |
+  | Four-bar | 43.9 | 44.7 | 45.5 | 43.4 |
+  | Six-bar | 42.7 | 42.5 | 41.7 | 37.4 |
+  | Four-bar, margins on every limit | 41.5 | 41.1 | 39.9 | 34.3 |
+  | 100 mm example (6.9) | 120.5 | 117.6 | 111.2 | 90.7 |
+  | Four-bar + spring, braking motor | 291.6 | 278.4 | 254.9 | 196.0 |
+  | Four-bar + spring, free-wheeling motor | 377.7 | 99.5 | 41.8 | 11.9 |
+
+  With 0.01 kg m^2 the 100 mm example misses its target, and the free-wheeling
+  spring design works only if a clutch disconnects the rotor. For a real motor
+  its inertia has to be in the model before the leg is designed.
 * Two motor models were compared above the no-load speed (free-wheeling and
   braking, 6.5). A real drive lies between them and depends on the motor
   driver; it matters only for spring designs.
@@ -1302,7 +1321,7 @@ as in the study (right figure):
    constant ratio is within 2 %. For a power-limited motor, the leverage
    *level* matters and its profile only a little.
 5. **What has to change instead? (Q5)** The physical principle: a spring stores
-   energy before the jump and multiplies the height by 7 to 9 (292 to
+   energy before the jump and multiplies the height by 6.6 to 8.6 (292 to
    378 mm). Then the motor's holding torque sets the height, and the design
    must be made for the motor as it is really connected.
 6. **Does the optimum survive manufacturing? (Q6)** Its height does (less than
