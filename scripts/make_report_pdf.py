@@ -36,7 +36,9 @@ h2, h3 { page-break-after: avoid; }
 h3 { font-size: 10pt; font-weight: 600; margin: 11pt 0 4pt 0; }
 p { margin: 4pt 0; text-indent: 0.6em; }
 p.eq { text-align: center; text-indent: 0; margin: 6pt 0; }
-p.cap { text-align: center; text-indent: 0; font-size: 9pt; margin: 3pt 0 12pt 0; }
+p.cap { page-break-before: avoid; text-align: center; text-indent: 0; font-size: 9pt; margin: 3pt 0 12pt 0; }
+.long table { page-break-inside: auto; }
+tr { page-break-inside: avoid; }
 p.fig { text-align: center; text-indent: 0; margin: 8pt 0 0 0; }
 p.fig img { display: inline-block; }
 p.foot { text-indent: 0; font-size: 8.6pt; color: #444; margin-top: 14pt; border-top: 1px solid #bbb; padding-top: 5pt; }
@@ -49,11 +51,6 @@ math { font-family: "Cambria Math", "STIX Two Math", math; font-size: 1.08em; }
 div.eqn { text-align: center; margin: 7pt 0; page-break-inside: avoid; }
 div.eqn math { font-size: 1.12em; }
 img { max-width: 100%; }
-.pair { display: flex; align-items: center; gap: 10pt; margin-top: 6pt; page-break-inside: avoid; }
-.pair > img { width: 26%; flex: none; }
-.pair > div { flex: 1; }
-.pair table { margin: 0; }
-.pair td:last-child { text-align: left; }
 """
 
 BROWSERS = [

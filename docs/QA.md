@@ -4,6 +4,16 @@ Short answers to the questions that test whether the program is understood,
 not only whether it runs. Each answer points to the code or the test that
 shows it.
 
+## The problem
+
+**Why a jump, when robots are meant to walk and run?**
+The jump is a simplification of them. Each step is a leg pushing the body off
+the ground, and in running the body then flies, like a small jump. One vertical
+jump keeps that push, where motor and linkage do their work, and leaves out
+gait and balance control, so linkages can be compared. The height gives the
+flight time, 2 sqrt(2 h / g): 0.19 s for the four-bar's 43.9 mm. It says nothing
+about repeated steps or the reuse of landing energy.
+
 ## The simulator
 
 **Why does the four-bar leg have 12 coordinates and 11 constraints?**

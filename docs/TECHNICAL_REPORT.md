@@ -39,6 +39,15 @@ jump, and the question is where design effort still pays off:
 
 ### 1.1 The question
 
+A legged robot is built to walk and run. Seen one step at a time, both are a
+leg that extends against the ground and sends the body off; a running step
+also has a flight phase, like a small jump. The project isolates that single
+push and simplifies it to a vertical jump on the spot. Forward speed, the
+second leg and balance, which depend on control more than on link dimensions,
+drop out; what is left is how well the leg passes the motor's power to the
+body. The simplification has a price: repeated steps, forward motion and the
+reuse of landing energy are not studied.
+
 A small one-legged robot (1 kg body) has one electric motor (about 10 W) and
 must jump as high as possible. The motor turns a crank at the hip; a leg
 linkage turns that rotation into an extension of the leg that pushes the body

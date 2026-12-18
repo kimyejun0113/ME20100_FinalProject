@@ -25,6 +25,11 @@ and a six-bar leg (Q1 to Q6); the findings then became the design tool (Q7).
 
 ## 1. What it does
 
+Walking and running are repeated pushes of a leg against the ground, and a
+running step even has a flight phase. The project isolates one such push and
+simplifies it to a vertical jump on the spot: what is left is how well the leg
+passes the motor's power to the body, without balance or gait control.
+
 A small legged robot has one electric motor. A leg linkage turns the motor's
 rotation into an extension of the leg that pushes the body up. Its leverage
 r = d(height)/d(crank angle) decides how the motor's torque and speed reach

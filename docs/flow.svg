@@ -1,114 +1,57 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 462" width="900" height="462" font-family="Arial, 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="55 8 800 495" width="800" height="500" font-family="Arial, 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif" font-size="14" fill="#000">
   <defs>
-    <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 z" fill="#6b7480"/>
-    </marker>
-    <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 z" fill="#257de0"/>
-    </marker>
-    <marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 z" fill="#e8622a"/>
-    </marker>
-    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 z" fill="#c0392b"/>
-    </marker>
+    <marker id="a" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,1.5 L10,5 L0,8.5 z"/></marker>
   </defs>
-
-  <!-- ===== top row: the design tool ===== -->
-  <!-- redesign feedback from 3 to 2 -->
-  <path d="M625,52 L625,30 L440,30 L440,49" fill="none" stroke="#c0392b" stroke-width="1.6" stroke-dasharray="5 3" marker-end="url(#ar)"/>
-  <rect x="356" y="7" width="354" height="18" fill="#ffffff"/>
-  <text x="533" y="20" text-anchor="middle" font-size="12.5" fill="#c0392b">규칙 위반 시: 여유를 두고 재설계 → 그래도 위반이면 다음 모터</text>
-
-  <!-- input -->
-  <rect x="8" y="52" width="137" height="92" rx="8" fill="#f2f4f7" stroke="#9aa3ad" stroke-width="1.2"/>
-  <text x="76.5" y="76" text-anchor="middle" font-size="14.5" font-weight="bold" fill="#222">입력</text>
-  <text x="76.5" y="97" text-anchor="middle" font-size="12.5" fill="#555">목표 점프 높이</text>
-  <text x="76.5" y="114" text-anchor="middle" font-size="12.5" fill="#555">몸통 질량</text>
-  <text x="76.5" y="131" text-anchor="middle" font-size="12.5" fill="#555">다리 크기, 공차</text>
-
-  <!-- step 1 -->
-  <rect x="180" y="52" width="150" height="92" rx="8" fill="#e8f1fc" stroke="#257de0" stroke-width="1.5"/>
-  <text x="255" y="76" text-anchor="middle" font-size="14.5" font-weight="bold" fill="#1a5fae">① 모터 선별</text>
-  <text x="255" y="99" text-anchor="middle" font-size="12.5" fill="#444">Surrogate 예측</text>
-  <text x="255" y="116" text-anchor="middle" font-size="12.5" fill="#444">35개 모터</text>
-  <text x="255" y="133" text-anchor="middle" font-size="12.5" fill="#777">13 ms</text>
-
-  <!-- step 2 -->
-  <rect x="365" y="52" width="150" height="92" rx="8" fill="#e8f1fc" stroke="#257de0" stroke-width="2.2"/>
-  <text x="440" y="76" text-anchor="middle" font-size="14.5" font-weight="bold" fill="#1a5fae">② 다리 설계</text>
-  <text x="440" y="99" text-anchor="middle" font-size="12.5" fill="#444">4절 링크 최적화</text>
-  <text x="440" y="116" text-anchor="middle" font-size="12.5" fill="#444">Differential Evolution</text>
-  <text x="440" y="133" text-anchor="middle" font-size="12.5" fill="#777">2~3분</text>
-
-  <!-- step 3 -->
-  <rect x="550" y="52" width="150" height="92" rx="8" fill="#e8f1fc" stroke="#257de0" stroke-width="1.5"/>
-  <text x="625" y="76" text-anchor="middle" font-size="14.5" font-weight="bold" fill="#1a5fae">③ 공차 검사</text>
-  <text x="625" y="99" text-anchor="middle" font-size="12.5" fill="#444">공차 상자 512개 모서리</text>
-  <text x="625" y="116" text-anchor="middle" font-size="12.5" fill="#444">+ 무작위 50개</text>
-  <text x="625" y="133" text-anchor="middle" font-size="12.5" fill="#777">약 15 s</text>
-
-  <!-- output -->
-  <rect x="735" y="52" width="157" height="92" rx="8" fill="#f2f4f7" stroke="#9aa3ad" stroke-width="1.2"/>
-  <text x="813.5" y="76" text-anchor="middle" font-size="14.5" font-weight="bold" fill="#222">출력</text>
-  <text x="813.5" y="97" text-anchor="middle" font-size="12.5" fill="#555">모터, 링크 치수</text>
-  <text x="813.5" y="114" text-anchor="middle" font-size="12.5" fill="#555">점프 높이, 행정</text>
-  <text x="813.5" y="131" text-anchor="middle" font-size="12.5" fill="#555">공차 검사 결과</text>
-
-  <!-- arrows between steps -->
-  <line x1="146" y1="98" x2="178" y2="98" stroke="#6b7480" stroke-width="1.6" marker-end="url(#ag)"/>
-  <line x1="331" y1="98" x2="363" y2="98" stroke="#257de0" stroke-width="1.6" marker-end="url(#ab)"/>
-  <line x1="516" y1="98" x2="548" y2="98" stroke="#257de0" stroke-width="1.6" marker-end="url(#ab)"/>
-  <line x1="701" y1="98" x2="733" y2="98" stroke="#6b7480" stroke-width="1.6" marker-end="url(#ag)"/>
-
-  <!-- ===== zoom into step 2 ===== -->
-  <path d="M365,144 L8,186" stroke="#9aa3ad" stroke-width="1" stroke-dasharray="4 3" fill="none"/>
-  <path d="M515,144 L892,186" stroke="#9aa3ad" stroke-width="1" stroke-dasharray="4 3" fill="none"/>
-  <rect x="8" y="186" width="884" height="268" rx="10" fill="#f7f9fc" stroke="#9aa3ad" stroke-width="1" stroke-dasharray="4 3"/>
-  <text x="26" y="211" font-size="14" font-weight="bold" fill="#333">② 의 내부: 설계 하나의 평가 <tspan font-weight="normal" fill="#666">(약 27 ms, 연구 전체에서 약 6.3 × 10⁶회)</tspan></text>
-
-  <!-- skip arrow: infeasible designs are not simulated -->
-  <path d="M461,249 C472,234 698,234 709,249" fill="none" stroke="#c0392b" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#ar)"/>
-  <rect x="505" y="218" width="160" height="16" fill="#f7f9fc"/>
-  <text x="585" y="230" text-anchor="middle" font-size="12" fill="#c0392b">규칙 위반: 시뮬레이션 생략</text>
-
-  <!-- chain -->
-  <g font-size="12.5">
-    <rect x="30" y="250" width="150" height="72" rx="7" fill="#ffffff" stroke="#b8c0ca" stroke-width="1.2"/>
-    <text x="105" y="273" text-anchor="middle" font-size="14" font-weight="bold" fill="#222">설계 변수 x</text>
-    <text x="105" y="293" text-anchor="middle" fill="#555">링크 길이·피벗·각도</text>
-    <text x="105" y="310" text-anchor="middle" fill="#888">4절 링크 10개</text>
-
-    <rect x="202" y="250" width="150" height="72" rx="7" fill="#ffffff" stroke="#b8c0ca" stroke-width="1.2"/>
-    <text x="277" y="273" text-anchor="middle" font-size="14" font-weight="bold" fill="#222">다리 모델 생성</text>
-    <text x="277" y="293" text-anchor="middle" fill="#555">강체 + 관절 구속식</text>
-    <text x="277" y="310" text-anchor="middle" fill="#888">legs.py</text>
-
-    <rect x="374" y="250" width="150" height="72" rx="7" fill="#ffffff" stroke="#b8c0ca" stroke-width="1.2"/>
-    <text x="449" y="273" text-anchor="middle" font-size="14" font-weight="bold" fill="#222">기구학 검사</text>
-    <text x="449" y="293" text-anchor="middle" fill="#555">행정 31개 자세</text>
-    <text x="449" y="310" text-anchor="middle" fill="#888">규칙 C0~C7</text>
-
-    <rect x="546" y="250" width="150" height="72" rx="7" fill="#ffffff" stroke="#b8c0ca" stroke-width="1.2"/>
-    <text x="621" y="273" text-anchor="middle" font-size="14" font-weight="bold" fill="#222">점프 시뮬레이션</text>
-    <text x="621" y="293" text-anchor="middle" fill="#555">다물체 동역학 적분</text>
-    <text x="621" y="310" text-anchor="middle" fill="#888">이륙 판정, C8</text>
-
-    <rect x="718" y="250" width="152" height="72" rx="7" fill="#ffffff" stroke="#b8c0ca" stroke-width="1.2"/>
-    <text x="794" y="273" text-anchor="middle" font-size="14" font-weight="bold" fill="#222">비용 J</text>
-    <text x="794" y="293" text-anchor="middle" fill="#555">가능: J = −h (높이)</text>
-    <text x="794" y="310" text-anchor="middle" fill="#888">위반: J = 벌점 ≥ 1</text>
+  <rect x="55" y="8" width="800" height="495" fill="#fff"/>
+  <g fill="none" stroke="#000" stroke-width="1.2">
+    <!-- (a) design program -->
+    <path d="M83,18 H283 L267,56 H67 z"/>
+    <rect x="75" y="92" width="200" height="38"/>
+    <rect x="75" y="166" width="200" height="38"/><path d="M84,166 V204 M266,166 V204"/>
+    <rect x="75" y="240" width="200" height="38"/>
+    <path d="M175,310 L275,345 L175,380 L75,345 z"/>
+    <path d="M83,420 H283 L267,458 H67 z"/>
+    <g marker-end="url(#a)">
+      <path d="M175,56 V92"/><path d="M175,130 V166"/><path d="M175,204 V240"/><path d="M175,278 V310"/><path d="M175,380 V420"/>
+      <path d="M275,345 H333 V185 H275"/>
+    </g>
+    <!-- (b) optimization -->
+    <g transform="translate(60,0)">
+    <rect x="500" y="18" width="200" height="38"/>
+    <rect x="500" y="84" width="200" height="38"/>
+    <path d="M600,148 L700,180 L600,212 L500,180 z"/>
+    <rect x="500" y="240" width="200" height="38"/>
+    <rect x="500" y="304" width="200" height="38"/>
+    <path d="M600,366 L700,395 L600,424 L500,395 z"/>
+    <path d="M508,446 H708 L692,480 H492 z" transform="translate(0,-4)"/>
+    <g marker-end="url(#a)">
+      <path d="M600,56 V84"/><path d="M600,122 V148"/><path d="M600,212 V240"/><path d="M600,278 V304"/><path d="M600,342 V366"/><path d="M600,424 V442"/>
+      <path d="M700,180 H738 V323 H700"/>
+      <path d="M500,395 H442 V103 H500"/>
+    </g>
+    </g>
   </g>
-  <line x1="181" y1="286" x2="200" y2="286" stroke="#6b7480" stroke-width="1.5" marker-end="url(#ag)"/>
-  <line x1="353" y1="286" x2="372" y2="286" stroke="#6b7480" stroke-width="1.5" marker-end="url(#ag)"/>
-  <line x1="525" y1="286" x2="544" y2="286" stroke="#6b7480" stroke-width="1.5" marker-end="url(#ag)"/>
-  <line x1="697" y1="286" x2="716" y2="286" stroke="#6b7480" stroke-width="1.5" marker-end="url(#ag)"/>
-
-  <!-- optimizer loop -->
-  <path d="M794,323 L794,370 L632,370" fill="none" stroke="#e8622a" stroke-width="1.6"/>
-  <path d="M268,370 L105,370 L105,325" fill="none" stroke="#e8622a" stroke-width="1.6" marker-end="url(#ao)"/>
-  <rect x="268" y="351" width="364" height="38" rx="19" fill="#fff3eb" stroke="#e8622a" stroke-width="1.6"/>
-  <text x="450" y="375" text-anchor="middle" font-size="13.5" font-weight="bold" fill="#b8461a">Differential Evolution: J만 보고 다음 후보 x 생성</text>
-  <text x="450" y="412" text-anchor="middle" font-size="12.5" fill="#666">16개 프로세스 병렬 · seed 여러 개로 국소 최적 확인 · 세대를 반복해 가장 높이 뛰는 설계 반환</text>
-  <text x="450" y="438" text-anchor="middle" font-size="12" fill="#888">Q1~Q6의 연구(linkjump.study)도 같은 평가 루프를 사용한다</text>
+  <g text-anchor="middle">
+    <text x="175" y="42">목표 높이, 질량, 크기, 공차</text>
+    <text x="175" y="116">surrogate로 모터 선별</text>
+    <text x="175" y="190">4절 링크 최적화 (b)</text>
+    <text x="175" y="264">제조 공차 검사</text>
+    <text x="175" y="350">높이, 공차 만족?</text>
+    <text x="175" y="444">모터, 링크 치수</text>
+    <text x="660" y="42">초기 설계 집단 생성</text>
+    <text x="660" y="108">다리 모델 생성</text>
+    <text x="660" y="185">C0~C7 만족?</text>
+    <text x="660" y="264">점프 시뮬레이션</text>
+    <text x="660" y="328">비용 계산</text>
+    <text x="660" y="400">종료 조건?</text>
+    <text x="660" y="464">최적 설계</text>
+  </g>
+  <g font-size="13">
+    <text x="183" y="402">예</text><text x="283" y="338">아니오</text>
+    <text x="341" y="260">여유 추가</text><text x="341" y="279">또는 다음 모터</text>
+    <text x="668" y="230">예</text><text x="758" y="173">아니오</text><text x="805" y="256">벌점</text>
+    <text x="668" y="437">예</text><text x="552" y="388" text-anchor="end">아니오</text>
+    <text x="510" y="246">DE로</text><text x="510" y="265">새 후보</text>
+  </g>
+  <g text-anchor="middle" font-size="14"><text x="175" y="495">(a)</text><text x="660" y="495">(b)</text></g>
 </svg>
