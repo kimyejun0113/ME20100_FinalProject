@@ -13,7 +13,7 @@ Left: the inputs, in two modes, with the instant estimate of the surrogate.
   optimizes the four-bar for this motor and checks it.
 
 Below them, "Open a design" shows a saved design at once, without
-optimizing: the example of README 6.9, the designs of the study, or a
+optimizing: the example of docs/TECHNICAL_REPORT.md 6.9, the designs of the study, or a
 design.json saved earlier.
 
 Right, three pages:

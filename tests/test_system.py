@@ -1,7 +1,7 @@
 """System tests: the whole program, from a configuration file to result files.
 
 Each test names the requirement (F = functional, P = performance, as listed
-in the README) that it demonstrates.
+in docs/TECHNICAL_REPORT.md) that it demonstrates.
 """
 
 import copy

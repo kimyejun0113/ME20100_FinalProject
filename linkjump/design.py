@@ -52,7 +52,7 @@ CATALOG_FILE = ROOT / "configs" / "motors.json"
 MAX_SEEDS = 3
 # Jump with margins on every limit / without, for the study's robot (section
 # 6.7). The surrogate was fitted to designs without margins; for other robots
-# the margins can cost more (README 6.9: 9 % below the screening), so a robust
+# the margins can cost more (docs/TECHNICAL_REPORT.md 6.9: 9 % below the screening), so a robust
 # design is not judged by the stuck rule: it is always optimized with two seeds.
 ROBUST_PENALTY = 41.49 / 43.90
 ROBUST_SEEDS = 2
@@ -97,7 +97,7 @@ def predict(robot: Robot, model: PhysicsModel | None = None) -> dict:
 
 def robust_limits(config: dict) -> dict:
     """Design rules with margins against manufacturing errors: those of the
-    study's design "fourbar_robust" (section 6.7 of the README), which kept
+    study's design "fourbar_robust" (section 6.7 of docs/TECHNICAL_REPORT.md), which kept
     every rule at all corners of a +-0.5 mm / +-1 deg tolerance box."""
     for case in config["cases"]:
         if case["name"] == "fourbar_robust":
@@ -154,7 +154,7 @@ def suspicious_run(height: float, prediction: dict) -> bool:
     """True if an optimized jump (design without margins) is so far below the
     surrogate's prediction that the run has probably stopped in a local
     optimum: further below than the model's largest error on unseen robots
-    (it caught 15 of 17 stuck runs of the data, README 6.9)."""
+    (it caught 15 of 17 stuck runs of the data, docs/TECHNICAL_REPORT.md 6.9)."""
     error = (prediction.get("expected_error") or {"max_abs": 0.1})["max_abs"]
     return height < prediction["height"] * (1.0 - error)
 

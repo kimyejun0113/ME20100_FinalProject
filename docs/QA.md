@@ -49,7 +49,7 @@ and above all the independent one-coordinate model.
 
 **Why DOP853?**
 The motion is smooth, short (0.2 s) and not stiff. It was measured
-(`scripts/benchmark.py`, README section 7): for a height error of about
+(`scripts/benchmark.py`, TECHNICAL_REPORT.md section 7): for a height error of about
 1e-10, DOP853 needs 596 right-hand sides and 43 ms, LSODA 60 ms, RK45 77 ms and
 the implicit Radau 257 ms. An implicit method pays for Jacobians and linear
 solves that a non-stiff problem does not need. Dense output locates the

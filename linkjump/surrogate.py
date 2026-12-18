@@ -114,7 +114,7 @@ class PhysicsModel:
 # ---- 0. baselines without the data -----------------------------------------------
 class PowerLimitModel:
     """Theory alone, no data, no constants: the point-mass power limit
-    P / (m g) squared over 2 g, for the trunk mass (section 2 of the README)."""
+    P / (m g) squared over 2 g, for the trunk mass (section 2 of docs/TECHNICAL_REPORT.md)."""
     name = "theory only: power limit (no data)"
 
     def fit(self, *_):

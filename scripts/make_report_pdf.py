@@ -20,16 +20,42 @@ import markdown
 ROOT = Path(__file__).resolve().parents[1]
 
 CSS = """
-@page { size: A4; margin: 16mm 15mm; }
-body { font-family: "Segoe UI", Arial, sans-serif; font-size: 9.6pt; line-height: 1.38; color: #1b1b1b; }
-h1 { font-size: 17pt; margin: 0 0 2pt 0; }
-h2 { font-size: 12pt; margin: 12pt 0 4pt 0; border-bottom: 1px solid #ccc; padding-bottom: 2pt; }
-p, li { margin: 3pt 0; }
-table { border-collapse: collapse; margin: 5pt 0; width: 100%; font-size: 8.6pt; }
-th, td { border: 1px solid #c8c8c8; padding: 2.5pt 5pt; vertical-align: top; text-align: left; }
-th { background: #f0f0f0; }
-code { font-family: Consolas, monospace; font-size: 8.6pt; background: #f4f4f4; padding: 0 2pt; }
-img { max-width: 100%; display: block; margin: 4pt auto; }
+@page { size: A4; margin: 20mm 20mm 18mm 20mm; }
+body { font-family: Arial, "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+       font-size: 10pt; line-height: 1.62; color: #111; text-align: justify; word-break: keep-all; }
+p.title { text-align: center; font-size: 15pt; margin: 0 0 4pt 0; }
+p.subtitle { text-align: center; font-size: 11pt; margin: 0 0 2pt 0; line-height: 1.45; }
+p.subtitle span { font-size: 9.5pt; color: #444; }
+p.author { text-align: right; font-size: 9.5pt; margin: 6pt 0 2pt 0; }
+p.links { text-align: right; text-indent: 0; font-size: 8pt; color: #555; margin: 0 0 12pt 0; }
+h2 { font-size: 11.5pt; font-weight: 600; margin: 18pt 0 6pt 0; }
+h2, h3 { page-break-after: avoid; }
+h3 { font-size: 10pt; font-weight: 600; margin: 11pt 0 4pt 0; }
+p { margin: 4pt 0; text-indent: 0.6em; }
+p.eq { text-align: center; text-indent: 0; margin: 6pt 0; }
+p.cap { text-align: center; text-indent: 0; font-size: 9pt; margin: 3pt 0 12pt 0; }
+p.fig { text-align: center; text-indent: 0; margin: 8pt 0 0 0; }
+p.fig img { display: inline-block; }
+p.foot { text-indent: 0; font-size: 8.6pt; color: #444; margin-top: 14pt; border-top: 1px solid #bbb; padding-top: 5pt; }
+table { border-collapse: collapse; margin: 6pt auto 0 auto; width: 100%; font-size: 8.8pt; line-height: 1.42;
+        text-align: center; page-break-inside: avoid; }
+th, td { border: 1px solid #000; padding: 3.5pt 5pt; vertical-align: middle; }
+th { background: #e8e8e8; font-weight: 500; }
+code { font-family: Consolas, monospace; font-size: 8.6pt; }
+img { max-width: 100%; }
+.flow { border: 1px solid #000; padding: 7pt 6pt 5pt 6pt; margin: 8pt 0 0 0; font-size: 8.3pt; line-height: 1.3; page-break-inside: avoid; }
+.flow .row { display: flex; align-items: center; margin: 3pt 0 7pt 0; }
+.flow .tag { width: 62pt; flex: none; font-weight: 600; text-align: left; }
+.flow .box { border: 1px solid #555; border-radius: 3pt; padding: 3pt 4pt; text-align: center; flex: 1; background: #fafafa; }
+.flow .box.hl { background: #e6f0fc; border-color: #257de0; }
+.flow .box small { color: #555; font-size: 7.6pt; }
+.flow .arr { flex: none; padding: 0 3pt; font-size: 11pt; }
+.flow .note { text-align: center; font-size: 8pt; color: #333; }
+.pair { display: flex; align-items: center; gap: 10pt; margin-top: 6pt; page-break-inside: avoid; }
+.pair > img { width: 26%; flex: none; }
+.pair > div { flex: 1; }
+.pair table { margin: 0; }
+.pair td:last-child { text-align: left; }
 """
 
 BROWSERS = [
@@ -48,7 +74,7 @@ def find_browser() -> str:
 
 def main() -> None:
     source = (ROOT / "REPORT.md").read_text(encoding="utf-8")
-    body = markdown.markdown(source, extensions=["tables"])
+    body = markdown.markdown(source, extensions=["tables", "md_in_html"])
     html = (f'<!DOCTYPE html><html><head><meta charset="utf-8">'
             f'<base href="{ROOT.as_uri()}/"><style>{CSS}</style></head><body>{body}</body></html>')
     target = ROOT / "REPORT.pdf"

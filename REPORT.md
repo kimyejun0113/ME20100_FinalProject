@@ -1,255 +1,242 @@
-# How much mechanism complexity is worth it?
+<p class="title">ME20100 Final Project Report</p>
+<p class="subtitle">모터 구동 점프 다리의 설계 최적화와 자동 역설계<br><span>How much mechanism complexity is worth it?</span></p>
+<p class="author">github.com/kimyejun0113/ME20100_FinalProject</p>
+<p class="links">코드: <code>linkjump/</code> · 테스트: <code>tests/</code> · 실행 방법과 사용법: <code>README.md</code> · 상세 기술 문서(모든 표, 그림, 유도): <code>docs/TECHNICAL_REPORT.md</code> · 예상 질문과 답: <code>docs/QA.md</code></p>
 
-**Design optimization and performance limits of a motor-driven jumping leg**
+## 1. Problem Definition
 
-ME20100 Final Project, short report. The full documentation (every table, figure and
-test) is `README.md`; the code is in `linkjump/`, the tests in `tests/`;
-`docs/QA.md` explains the methods question by question.
+### 1) 문제와 목적
 
-## 1. Problem
+1 kg짜리 외다리 로봇이 작은 감속 모터 하나(stall torque 2 N m, no-load speed 20 rad/s, 최대 출력 10 W)로 최대한 높이 뛰어야 한다고 하자. 모터는 엉덩이 관절의 크랭크를 돌리고, 다리 링크 기구가 이 회전을 다리가 펴지는 운동으로 바꿔 몸통을 밀어 올린다. 이때 기구의 지렛대 비(leverage) r = dh/dθ (크랭크 1 rad당 몸통이 올라가는 높이)가 모터의 토크와 속도가 몸통에 어떻게 전달되는지를 결정한다.
 
-A 1 kg one-legged robot has one small geared motor (stall torque 2 N m, no-load
-speed 20 rad/s, so 10 W peak power) and must jump as high as possible. A leg
-linkage turns the motor's rotation into extension of the leg. Its *leverage*
-r = d(height)/d(crank angle) decides how torque and speed reach the body
-(force = torque / r, body speed = motor speed x r), and the link dimensions
-decide how r changes along the stroke.
+<p class="eq">몸통에 작용하는 힘 = 모터 토크 / r,&nbsp;&nbsp;&nbsp;&nbsp;몸통 속도 = 모터 속도 × r</p>
 
-The intuitive answer is "make the leg strong" and "a more complex linkage can
-do more". The project tests both with a chain of six questions:
+r이 작으면 힘은 크지만 모터가 빨리 돌아야 하고, r이 크면 빨리 움직이지만 힘이 약하다. 그리고 r이 행정(stroke) 동안 어떻게 변하는지는 링크 길이와 피벗 위치가 정한다. 즉 링크 치수를 고르는 것이 이 문제의 설계 문제이다.
 
-| | Question | Section |
-|---|---|---|
-| Q1 | Is the strongest leg the best jumper? | 5.1 |
-| Q2 | Which mechanism jumps highest: single link, four-bar or six-bar? | 5.2 |
-| Q3 | How good is the best design, and how do we know? | 5.2 |
-| Q4 | Do more links, a larger leg or looser design rules help? | 5.3 |
-| Q5 | If the linkage is at its limit, what has to change instead? | 5.4 |
-| Q6 | Does the optimum survive manufacturing errors? | 5.5 |
-| Q7 | Can the program choose the motor and design the leg for another robot? | 5.6 |
+직관적으로는 "다리를 힘세게 만들면 된다", "기구가 복잡할수록 더 잘 뛴다"고 생각하기 쉽다. 이 프로젝트는 이 두 직관을 Q1~Q6의 질문으로 차례대로 확인하고(5장), 그 결과를 바탕으로 Q7에서 **목표 점프 높이를 입력하면 모터를 고르고 링크 치수를 설계하고 제조 공차까지 검사하는 자동 역설계 프로그램**을 만드는 것을 목표로 하였다(6장).
 
-**Inputs** (`configs/default.json`): motor, body mass, link mass per length,
-the space the leg may use (150 x 300 mm box), and design rules: transmission
-angle >= 30 deg, sideways foot slide <= 10 % of the rise, stroke >= 30 mm,
-monotonic extension, no joint below the ground, the motor can hold every pose,
-take-off within 1 s (C0 to C8). **Design variables**: link lengths, pivot
-positions, foot position, crank start angle and travel, assembly branch
-(3 for the single link, 10 for the four-bar, 17 for the six-bar, +2 for a
-spring). **Outputs**: the best design of each case, its jump, its gap to a
-theoretical benchmark, the limits that stop it, its sensitivity to
-manufacturing errors, figures and computation time.
+| | 질문 | 답한 곳 |
+|:---:|:---|:---:|
+| Q1 | 가장 큰 힘을 내는 다리가 가장 높이 뛰는가? | 5.1) |
+| Q2, Q3 | 단일 링크, 4절, 6절 링크 중 무엇이 가장 높이 뛰고, 그 설계가 얼마나 좋은지 어떻게 아는가? | 5.2) |
+| Q4 | 링크 수, 다리 크기, 설계 규칙을 바꾸면 더 높이 뛰는가? | 5.3) |
+| Q5 | 기구가 한계라면 무엇을 바꿔야 하는가? | 5.4) |
+| Q6 | 최적 설계가 제조 오차를 견디는가? | 5.5) |
+| Q7 | 다른 로봇에 대해 모터를 고르고 다리를 자동으로 설계할 수 있는가? | 6장 |
 
-**Main assumptions**: planar rigid links with mass; body on a vertical rail;
-frictionless point foot; linear torque-speed motor without rotor inertia; the
-push ends at a rigid crank stop and the foot leaves the ground at that instant;
-jump height = rise of the centre of mass after take-off (v^2 / 2g).
+<p class="cap">&lt;Table 1. 연구 질문&gt;</p>
 
-**Requirements**: joints closed to 1e-9 m; energy balance error < 1e-4 of the
-motor work; height unchanged (< 0.1 %) with a 100x tighter integrator
-tolerance; same seed gives the same design; computation time reported. For
-the design tool (Q7): from a target jump, body mass, leg size and tolerances,
-choose a motor, optimize the leg and check it at every corner of the
-tolerance box, designing it again if it fails (margins, then the next motor);
-surrogate error < 5 % on unseen robots inside the fitted ranges, measured
-and reported outside them.
+### 2) 왜 어려운 문제인가
 
-## 2. Computational approach
+이 문제가 손계산이나 단순한 공식으로 풀리지 않는 이유는 다섯 가지로 정리할 수 있다. 첫번째는 링크 치수와 점프 성능 사이의 관계가 강한 비선형이라는 점이다. 같은 4절 링크라도 치수가 조금 바뀌면 조립 가지(branch)가 바뀌거나 사점에 걸려 아예 움직이지 않는다. 두번째는 모터와 기구가 서로 영향을 준다는 점이다. 모터 토크는 속도에 따라 줄어들고 속도는 기구의 r과 몸통의 운동에 따라 정해지기 때문에 점프 높이는 운동방정식을 시간에 대해 적분해야만 알 수 있다. 세번째는 제약조건이 많다는 점이다. 전달각, 설치 공간, 발 미끄러짐, 행정 등 9개 규칙(C0~C8)을 모두 만족해야 하는데, 무작위로 만든 4절 링크 20 000개 중 이를 모두 만족하는 것은 하나도 없었다. 네번째는 계산량이다. 설계 하나를 평가하는 데 다물체 시뮬레이션 한 번(약 27 ms)이 필요하고, 전체 연구에서 630만 번의 평가가 필요했다. 마지막으론 제조 오차다. 최적 설계는 제약의 경계 위에 있기 때문에 ±0.5 mm의 오차로도 규칙을 깰 수 있다. 따라서 이 문제는 시뮬레이터, 최적화기, 검증 도구를 갖춘 프로그램으로만 풀 수 있다.
 
-| Part | Method | Why |
-|---|---|---|
-| Dynamics | Body coordinates (x, y, angle per link) + constraint equations, Lagrange multipliers, Baumgarte stabilization | One solver for every topology; the multipliers are the joint forces, so the ground force that decides take-off comes for free |
-| Integration | DOP853 (8th-order adaptive Runge-Kutta) with events for take-off, stroke end and collapse; motor work as an extra state | Smooth, short motion: high order reaches 1e-8 in a few hundred steps; exact energy bookkeeping |
-| Feasibility | Quasi-static sweep of the stroke (Newton assembly); each limit as a graded violation and a margin | The optimizer needs a slope from infeasible to feasible; margins show which limits are *active* |
-| Optimization | Differential evolution, parallel, 3 to 5 random seeds per case, penalty in three tiers | Cost is discontinuous, has integer variables and no gradient; seeds expose local optima |
-| Benchmark | Point-mass theory (`theory.py`, no shared code): power limit P/(mg), ideal transmission (closed form), best constant ratio | An optimizer always returns *something*; the benchmark says how much is left |
-| Robustness | Monte Carlo (200 built legs), central-difference sensitivities, worst-case tolerance stack-up (linearized corner + all 2^n corners) | Sampling shows what is typical, the stack-up what is possible |
-| Surrogate (Q7) | Point-mass ideal transmission + 3 constants (leg mass, stroke limits, efficiency), least squares on 24 optimized robots; validated on 16 unseen robots against regressions and a neural network | Predicts an optimization in < 1 ms with a measured error, so motors can be screened and stuck optimizations recognised |
+### 3) 입력과 출력
+
+| 구분 | 연구 (Q1~Q6, `linkjump.study`) | 역설계 프로그램 (Q7, `linkjump.app` / `linkjump.design`) |
+|:---:|:---|:---|
+| Input | 모터(2 N m, 20 rad/s), 몸통 질량 1 kg, 링크 단위 길이당 질량 0.1 kg/m, 설치 공간 150 × 300 mm, 설계 규칙 C0~C8, 최적화 설정 (`configs/default.json`) | 목표 점프 높이, 모터를 뺀 몸통 질량, 다리 크기(공간 배율), 제조 공차(±mm, ±deg), 모터 카탈로그 (`configs/motors.json`, 35개) |
+| 설계 변수 | 링크 길이, 피벗 위치, 발 위치, 크랭크 시작각·회전량, 조립 가지 (단일 링크 3개, 4절 10개, 6절 17개, 스프링 +2개) | 4절 링크 10개 변수 |
+| Output | 각 경우의 최적 설계와 점프 높이, 점질량 기준(benchmark) 대비 비율, 걸려 있는 제약(active limit), 제조 오차 민감도, 그림, 애니메이션, 계산 시간 | 선택된 모터, 링크 치수, 점프 높이·행정, active limit, 공차 검사 결과(512개 모서리, 무작위 50개), `design.json`, `leg.png`, `jump.gif` |
+
+<p class="cap">&lt;Table 2. 프로그램의 입력과 출력&gt;</p>
+
+### 4) 가정과 제약조건
+
+모델은 평면 강체 링크이고 몸통은 수직 레일 위에서만 움직인다. 발은 마찰 없는 지면 위의 한 점이고 지면은 밀기만 하고 당기지는 못한다. 모터는 토크가 속도에 대해 선형으로 줄어드는 DC 모터이고 로터 관성은 무시하였다. 크랭크는 행정 끝에서 단단한 스토퍼에 닿고 그 순간 발이 지면을 떠난다고 가정하였다. 점프 높이는 이륙 후 무게중심이 올라가는 높이 v²/2g로 정의하였다.
+
+| | 설계 규칙 | | 설계 규칙 |
+|:---:|:---|:---:|:---|
+| C0 | 크랭크 회전량 ≥ 0.3 rad | C5 | 몸통 상승 ≥ 30 mm, leverage ≥ 5 mm/rad (단조 증가) |
+| C1 | 행정 전체에서 조립 가능 | C6 | 모든 관절이 지면 위 |
+| C2 | 전달각 30~150° | C7 | 모터가 모든 자세를 정지 상태로 버틸 수 있음 |
+| C3 | 모든 관절이 150 × 300 mm 공간 안 | C8 | 1 s 안에 이륙 |
+| C4 | 발의 옆 미끄러짐 ≤ 상승량의 10 % | | |
+
+<p class="cap">&lt;Table 3. 설계 규칙 (제약조건)&gt;</p>
+
+### 5) 요구사항
+
+| | 기능 요구사항 (Functional) | | 성능 요구사항 (Performance) |
+|:---:|:---|:---:|:---|
+| F1 | 모든 다리 형태의 점프 시뮬레이션 (높이, 이륙 속도, 힘, 에너지) | P1 | 관절 구속 오차 < 1e-9 m |
+| F2 | 불가능한 설계를 걸러내고 어떤 규칙을 깼는지 보고 | P2 | 에너지 수지 오차 < 모터 일의 1e-4 |
+| F3, F4 | 각 형태의 최고 점프 설계와 최대 힘 설계 탐색 | P3 | 같은 seed → 같은 설계, seed 간 일치 보고 |
+| F5, F6 | 이론 기준과 비교, active limit 보고, 그림과 애니메이션 | P4 | 적분 허용오차를 100배 줄여도 높이 변화 < 0.1 % |
+| F7 | 목표 높이로부터 모터 선택, 4절 링크 최적화, 공차 검사, 실패 시 재설계 (여유 추가 → 다음 모터) | P5, P6 | 계산 시간 측정·보고 / Surrogate 오차: 학습 범위 안 처음 보는 로봇에서 최대 < 5 %, 범위 밖은 측정해서 보고, 예측 < 1 ms |
+| F8 | 최적화 없이 최적 점프 높이 예측, 국소 최적에 갇힌 최적화 탐지 | P7 | 선택된 다리가 공차 상자 모든 모서리에서 규칙을 만족하거나, 그렇지 않다고 보고 |
+
+<p class="cap">&lt;Table 4. 요구사항&gt;</p>
+
+## 2. Computational Approach
+
+### 1) 문제 분해
+
+위의 어려움을 해결하기 위해 문제를 "설계 하나를 평가하는 문제"와 "그 평가를 반복해서 가장 좋은 설계를 찾는 문제"로 나누었다. 설계 하나의 평가는 설계 변수 → 다리 모델 생성 → 행정 전체의 기구학 검사(C0~C7) → 다물체 점프 시뮬레이션(C8, 높이) → 비용 하나의 순서로 진행되고, 최적화기는 이 비용만 보고 다음 설계를 고른다. 역설계 프로그램은 이 위에 모터 선별(surrogate)과 제조 공차 검사를 더해 만든 것이다.
+
+<div class="flow">
+<div class="row"><span class="tag">(a) 설계 평가 1회</span><span class="box">설계 변수 x<br><small>10개 (4절)</small></span><span class="arr">→</span><span class="box">다리 모델 생성<br><small>legs.py</small></span><span class="arr">→</span><span class="box">기구학 검사<br><small>C0~C7, 31개 자세</small></span><span class="arr">→</span><span class="box">점프 시뮬레이션<br><small>다물체, C8, 높이</small></span><span class="arr">→</span><span class="box">비용<br><small>−높이 또는 벌점</small></span><span class="arr">↺</span><span class="box hl">Differential Evolution<br><small>16 프로세스 병렬</small></span></div>
+<div class="row"><span class="tag">(b) 역설계 프로그램</span><span class="box">목표 높이, 몸통 질량,<br>다리 크기, 공차</span><span class="arr">→</span><span class="box hl">① 모터 선별<br><small>surrogate, 35개 13 ms</small></span><span class="arr">→</span><span class="box hl">② 4절 링크 최적화<br><small>(a)를 반복, 2~3분</small></span><span class="arr">→</span><span class="box hl">③ 공차 검사<br><small>512개 모서리, 약 15 s</small></span><span class="arr">→</span><span class="box">모터, 링크 치수,<br>점프, 검사 결과</span></div>
+<div class="note">③에서 규칙을 깨면 ②로 돌아가 모든 제약에 여유(margin)를 두고 다시 설계하고, 그래도 깨면 다음 모터로 넘어간다.</div>
+</div>
+
+<p class="cap">&lt;Figure 1. 전체 계산 흐름: (a) 설계 하나의 평가와 최적화, (b) 역설계 프로그램&gt;</p>
+
+### 2) 알고리즘 선정 이유
+
+| 부분 | 방법 | 선정 이유 |
+|:---:|:---|:---|
+| 동역학 | 각 링크의 (x, y, 각도) 좌표 + 구속 방정식, Lagrange multiplier, Baumgarte 안정화 | 다리 형태마다 운동방정식을 새로 유도하지 않고 하나의 solver로 모든 기구를 푼다. multiplier가 곧 관절 반력이라 이륙을 판단하는 지면 반력이 바로 나온다. |
+| 적분 | DOP853 (8차 적응형 Runge-Kutta) + 이륙·행정 끝 event, 모터 일을 추가 상태로 적분 | 운동이 매끄럽고 짧아 고차 방법이 수백 step만에 1e-8 정확도에 도달한다. 에너지 수지를 정확하게 확인할 수 있다. |
+| 제약 검사 | 행정 31개 자세의 준정적 sweep (Newton 조립), 위반량과 여유를 연속값으로 계산 | 최적화기가 불가능 → 가능 방향의 기울기를 볼 수 있고, 여유가 0인 규칙이 곧 설계를 막는 active limit이다. |
+| 최적화 | Differential Evolution, 병렬, 경우마다 seed 3~5개, 3단계 벌점 | 비용이 불연속이고 정수 변수(조립 가지)가 있고 gradient가 없다. 비용값만 필요하고 한 세대를 병렬로 평가할 수 있다. seed를 비교하면 국소 최적을 알아낼 수 있다. |
+| 기준 | 점질량 이론 (`theory.py`, 시뮬레이터와 코드 공유 없음) | 최적화기는 항상 무언가를 내놓기 때문에, 그 결과가 얼마나 좋은지 알려면 독립적인 기준이 필요하다. |
+| 제조 오차 | Monte Carlo 200개 + 최악 조합(9개 치수의 2⁹ = 512개 모서리 전부) | 무작위 표본은 "보통" 무슨 일이 생기는지, 모서리 검사는 "최악의 경우"를 보여준다. |
+| Surrogate | 점질량 이상 전달 + 상수 3개 (다리 질량, 행정 한계, 효율), 최소제곱 | 최적화 한 번(약 1분) 대신 1 ms 안에 최적 점프를 예측해 모터를 선별하고, 오차를 측정해서 안전 여유로 쓴다. |
+
+<p class="cap">&lt;Table 5. 사용한 알고리즘과 선정 이유&gt;</p>
 
 ## 3. Implementation
 
-About 5 200 lines of Python in 25 modules, in three layers. The engine
-(`model`, `constraints`, `compiled`, `forces`, `assembly`, `dynamics`) knows
-nothing about legs. The leg layer (`legs`, `kinematics`, `feasibility`,
-`jump`, `problem`, `optimize`, `theory`, `robustness`, `study`) builds a model
-from a design vector, checks it, simulates the jump and turns it into one cost
-number. `study.py` runs every case of a configuration file and writes
-`results/` (designs, `summary.json`, `summary.md`, figures, animation). Adding
-a mechanism means writing one builder function; the solver does not change.
-On top, the design tool (`dataset`, `surrogate`, `design`, and the window
-`app`) turns the program into an automatic designer for any robot:
-`python -m linkjump.app`, or `python -m linkjump.design --target 100
---body-mass 0.85`.
+### 1) 프로그램 구조
 
-## 4. Testing and validation
+프로그램은 25개 모듈, 약 5 700줄의 Python으로 되어 있고 세 층으로 나뉜다. 가장 아래의 엔진(`model`, `constraints`, `compiled`, `forces`, `assembly`, `dynamics`)은 물체, 관절, 힘만 알고 다리가 무엇인지는 모른다. 그 위의 다리 층(`legs`, `kinematics`, `feasibility`, `jump`, `problem`, `optimize`, `theory`, `robustness`, `study`)은 설계 변수로부터 모델을 만들고, 검사하고, 점프를 시뮬레이션해 비용 하나로 바꾼다. 가장 위의 설계 도구 층(`dataset`, `surrogate`, `design`, `app`)이 이것들을 묶어 역설계 프로그램이 된다. 각 단계 사이에는 dataclass나 dict 같은 단순한 데이터만 오가기 때문에 각 단계를 따로 테스트할 수 있었다. 새로운 기구를 추가할 때는 `legs.py`에 builder 함수 하나만 쓰면 되고 solver는 바뀌지 않는다. 실제로 6절 링크와 스프링은 엔진을 전혀 수정하지 않고 추가하였다.
 
-`pytest` runs 175 tests (about 3 to 5 minutes) on three levels.
+### 2) 역설계 프로그램 (GUI)
 
-* **Unit** (one component, known answer): joint Jacobians against finite
-  differences, motor curve, link mass properties, every design limit triggered
-  by a design built to break it, the theory against quadrature and its
-  limiting cases.
-* **Integration**: pendulum period against the elliptic integral (error
-  < 1e-11); four-bar position against the closed form (< 1e-10 m); energy
-  conservation (drift 4e-9); contact release time (< 1e-9). The key test
-  compares the whole simulator (four-bar: 12 coordinates, 11 constraints)
-  with an **independently derived one-coordinate Lagrange model** (agreement
-  better than 3e-7 in height, take-off speed and stance time). The optimizer
-  is checked against an exhaustive 61 x 61 grid.
-* **System**: the complete pipeline on a small configuration; saved designs
-  re-simulated from their files; same seed, same result; 100x tighter
-  tolerance changes the height by < 1e-5 %. GitHub Actions runs all tests on
-  Linux and Windows from a clean install of the pinned `requirements.txt`.
+<p class="fig"><img src="docs/app.png" style="width:88%"></p>
+<p class="cap">&lt;Figure 2. 역설계 프로그램 화면 (python -m linkjump.app)&gt;</p>
 
-**Validation of the results**: every design is compared with the point-mass
-benchmark; seeds are compared with each other; the final code gives the same
-designs bit for bit when run again (four cases were rerun to time them on mains
-power). Against the study before the review fixes, 15 of 16 cases were
-identical and the single link came out as its mirror image with the same
-height.
+왼쪽에서 목표 점프 높이, 몸통 질량, 다리 크기, 공차를 입력하면 슬라이더를 움직이는 동안 surrogate가 35개 모터의 예상 점프를 즉시 다시 계산해 보여준다(INSTANT ESTIMATE). "Design the leg"를 누르면 백그라운드에서 4절 링크를 최적화하고 공차 검사까지 마친 뒤(2~3분), 오른쪽에 모터, 점프 높이, 행정, 공차 검사 결과를 카드로 보여주고 점프를 슬로모션으로 재생한다. 최적화 없이도 저장된 설계(예시와 연구의 설계들)를 바로 열어볼 수 있고, 같은 기능을 명령줄(`python -m linkjump.design --target 100 --body-mass 0.85`)로도 쓸 수 있다.
 
-**Review.** An external review of the code found three real bugs, which are
-fixed and covered by regression tests: (1) a leg still pushing at the 1 s time
-limit was given a jump height (now height 0 and rejected, C8); (2) a
-too-small leverage was reported as "stroke too short" in mm (the two parts of
-the extension rule are now separate limits with their own units); (3) the
-claim that a 35 deg design "guarantees" 30 deg after manufacturing rested on
-200 random samples; the worst-case analysis found 16 of 512 tolerance corners
-below 30 deg (worst 28.9 deg). None of them changed an optimized design.
+## 4. Testing & Validation
 
-## 5. Results
+### 1) 테스트
 
-| Design | Jump [mm] | Share of the point-mass benchmark |
-|---|---|---|
-| Best constant ratio (gear and rack, theory, 162 mm stroke) | 43.0 | 97.7 % |
-| Single link | 34.5 | 84.0 % |
-| **Four-bar** | **43.9** | **99.8 %** |
-| Six-bar | 42.7 | 99.2 % |
-| Four-bar, max static force | 4.0 | 14.8 % |
-| Four-bar + spring, braking motor | 291.6 | (spring) |
-| Four-bar + spring, free-wheeling motor | 377.7 | (spring) |
-| Four-bar with margins on every limit (buildable) | 41.5 | 99.7 % (122 mm stroke) |
+`pytest`로 175개 테스트(약 3~5분)를 실행하고, GitHub Actions가 매 push마다 Linux와 Windows에서 깨끗한 설치 환경으로 전부 다시 실행한다.
 
-**5.1 The strongest leg is the worst jumper (Q1).** The max-force four-bar holds
-103 N at the foot, 5.5 times more than the max-jump four-bar, and jumps 4 mm.
-Its small leverage makes the motor race at its no-load speed, where it has no
-torque left; the best jumper instead keeps the motor at half its no-load speed,
-where it delivers its full 10 W, for the whole 214 ms push.
+| 단계 | 내용 | 결과 |
+|:---:|:---|:---:|
+| Unit | 관절 Jacobian vs 유한차분, 모터 곡선, 링크 질량 특성, 각 설계 규칙을 일부러 깨는 설계로 규칙이 걸리는지, 이론 vs 수치적분과 극한 경우 | 기대값과 일치 |
+| Integration | 진자 주기 vs 타원적분 | 오차 < 1e-11 |
+| | 4절 링크 위치 vs 닫힌 해 | < 1e-10 m |
+| | 에너지 보존 | drift 4e-9 |
+| | **전체 시뮬레이터(4절: 좌표 12개, 구속 11개) vs 따로 유도한 1자유도 Lagrange 모델** | **< 3e-7** |
+| | 최적화기 vs 61 × 61 전수 격자 탐색 | 같은 최적점 |
+| | 역설계 흐름: 공차 검사 실패 시 여유 추가 → 다음 모터 | 통과 |
+| System | 작은 설정으로 전체 파이프라인, 저장된 설계 재시뮬레이션, 같은 seed 재현, 허용오차 100배 축소 | 높이 변화 < 1e-5 % |
 
-**5.2 A four-bar is enough (Q2, Q3).** It reaches 99.8 % of the point-mass
-benchmark for its stroke; the optimizer found the ideal leverage curve
-(rising from near zero) on its own. Four of five seeds agree within 1 %. The
-remaining gap to the motor's power limit (48 mm) is the finite stroke, not the
-linkage.
+<p class="cap">&lt;Table 6. 테스트 단계별 내용과 결과&gt;</p>
 
-![Designs against the point-mass benchmark](results/figures/theory.png)
+### 2) 검증
 
-**5.3 More complexity does not pay (Q4).** The six-bar (7 more variables) jumps
-less: there is nothing left to gain and its links are heavier. A 1.5x larger
-leg gains 0.1 mm. Changing the transmission rule from 20 to 40 deg changes
-the jump by 1.4 %. Even a well-chosen *constant* ratio is only 2 % below the
-four-bar: the leverage *level* matters, its profile hardly.
+가장 중요한 검증은 전체 시뮬레이터를 독립적으로 유도한 1자유도 Lagrange 모델과 비교한 것이다. 12개 좌표와 11개 구속식으로 푼 결과가 손으로 유도한 모델과 높이, 이륙 속도, 지면 접촉 시간에서 3e-7 이내로 일치하는 것을 확인할 수 있었다. 이는 엔진의 구속 처리와 반력 계산이 맞다는 근거로 볼 수 있다. 최적화 결과는 점질량 기준과 비교했고, seed끼리도 비교했으며, 같은 코드로 다시 실행하면 비트 단위로 같은 설계가 나오는 것을 확인하였다.
 
-**5.4 Energy storage does (Q5).** A torsion spring wound up slowly by the motor
-removes the power limit: 7 to 9 times higher jumps. But the result depends on
-one modelling assumption: the best design for a motor that free-wheels above
-its no-load speed (378 mm) jumps 21 mm on a DC motor that brakes there. A
-design made for the braking motor (292 mm) works on both.
+외부 코드 리뷰에서는 실제 버그 3개가 발견되어 수정하고 회귀 테스트를 추가하였다. 첫번째는 1 s 제한에 걸려 아직 밀고 있는 다리에도 점프 높이를 준 것(이제 높이 0으로 거부, C8)이고, 두번째는 너무 작은 leverage를 "행정이 짧다"로 잘못 보고한 것이다. 마지막으론 35° 설계가 제조 후에도 30°를 "보장"한다는 주장이 무작위 표본 200개에만 근거했던 것인데, 512개 모서리를 전부 검사하자 16개에서 30° 아래(최악 28.9°)로 떨어지는 것을 확인했다. 다행히 이 버그들은 최적 설계 자체를 바꾸지는 않았다.
 
-**5.5 Manufacturing (Q6).** With +-0.5 mm and +-1 deg errors the jump changes by
-less than 1.5 %, but an optimum sits on its limits: 80 % of built optimal
-four-bars break a rule, and the worst corner of the tolerance box lowers the
-transmission angle by up to 11 deg. A margin on one rule moves the optimum onto
-another (the 40 deg design keeps 35.7 deg at every corner but loses its
-leverage margin instead). So the margins were put on *every* active limit
-(transmission angle 42 deg, box 6 mm smaller on each side, foot slide 3 %,
-leverage 13 mm/rad, joints 18 mm above the ground). Optimized with them, the
-four-bar jumps 41.5 mm (all three seeds agree), 5.5 % less than the optimum,
-and meets every original rule at all 512 corners of the tolerance box and in
-all 200 random samples. The price is stroke (122 instead of 162 mm), not
-efficiency: it still reaches 99.7 % of the benchmark for its stroke.
+## 5. Engineering Results
 
-![Manufacturing errors](results/figures/robustness.png)
+| 설계 | 점프 [mm] | 점질량 기준 대비 |
+|:---|:---:|:---:|
+| 최적 일정 비율 (기어-랙, 이론, 행정 162 mm) | 43.0 | 97.7 % |
+| 단일 링크 | 34.5 | 84.0 % |
+| **4절 링크** | **43.9** | **99.8 %** |
+| 6절 링크 | 42.7 | 99.2 % |
+| 4절 링크, 최대 정적 힘 | 4.0 | 14.8 % |
+| 4절 + 스프링, 제동하는 모터 | 291.6 | (스프링) |
+| 4절 + 스프링, 공회전하는 모터 | 377.7 | (스프링) |
+| 4절, 모든 제약에 여유 (공차 검사 통과) | 41.5 | 99.7 % (행정 122 mm) |
 
-**5.6 Designing for another robot (Q7).** The design tool asks the question the
-other way round: *a 0.85 kg body must jump 100 mm with a leg in 150 x 300 mm;
-which motor, which leg, can it be built?* (1) A surrogate model predicts the
-optimized jump with each of 35 catalog motors (motor mass added to the body)
-in 13 ms and keeps those that reach the target even with its largest
-validated error; (2) the four-bar is optimized for the lightest of them;
-(3) the leg is checked at all 512 corners of the tolerance box and on 50
-random built legs; a leg that breaks a rule there is designed again, with
-margins, then with the next motor. The model is the point-mass ideal transmission of
-`theory.py` plus three constants (leg mass, stroke limited by the box or the
-crank travel, efficiency), fitted to 24 robots optimized over the motor,
-body mass and size ranges (two seeds each) and tested on 16 robots it had not
-seen:
+<p class="cap">&lt;Table 7. 최적 설계별 점프 높이&gt;</p>
 
-| Model (error of the predicted jump) | Test robots: mean / max | Outside the ranges: max |
-|---|---|---|
-| Theory only (power limit, no data) | 63 % / 203 % | 210 % |
-| Physics model calibrated on the study's one robot | 2.7 % / 6.1 % | 18.6 % |
-| **Physics model, 3 constants from 24 robots** | **1.7 % / 3.6 %** | **11.6 %** |
-| Quadratic in log inputs (15 coefficients) | 1.6 % / 3.1 % | 6.9 % |
-| Neural network (cross-validated, 5 networks) | 1.2 % / 2.6 % | 9.1 % |
+<p class="fig"><img src="results/figures/designs.png" style="width:100%"></p>
+<p class="cap">&lt;Figure 3. 최적 설계들 (흐린 선: 웅크린 자세, 진한 선: 이륙 자세)&gt;</p>
 
-Theory alone cannot predict (it ignores the stroke); one optimized robot
-already calibrates it well, and the data make its largest error smaller and,
-above all, *known*: that error is the screening margin. The data-driven
-models are no better with 5x more coefficients; the network adds nothing
-with 24 points. The data also showed that one optimization run is not
-reliable: 17 of 86 runs stopped more than 3 % below the best seed of their
-robot (up to 56 %), while still near the benchmark for their own shorter
-stroke. A jump below the model's prediction by more than its largest error
-caught 15 of them, so the tool reruns such optimizations. In the example the
-tool chose a 30 W motor (0.40 kg), whose leg with margins jumps 120.5 mm
-and meets every design rule at all 512 corners (2 seeds, 133 s of optimization).
+<p class="fig"><img src="results/figures/theory.png" style="width:92%"></p>
+<p class="cap">&lt;Figure 4. 점질량 기준과 최적 설계의 비교 (좌: 행정에 따른 점프 높이, 우: 같은 행정의 이상 전달 대비 비율)&gt;</p>
 
-## 6. Computation time and profiling
+### 1) 가장 힘센 다리가 가장 못 뛴다 (Q1)
 
-The full study (17 cases, 6.3 million design evaluations) takes 10 679 s
-(2 h 58 min) on 16 worker processes (18-thread PC), 27 ms of worker time per
-evaluation; the manufacturing-error analysis takes 125 s. The six-bar (21 %)
-and the two sweeps (46 %) cost the most; several seeds per case multiply
-everything by three or five, on purpose (they exposed the stuck runs).
-`cProfile` showed that more than half of an evaluation went into per-joint
-small-matrix code (about 40 `rotation` calls per right-hand side). Evaluating
-all joints with array operations (`compiled.py`, checked against the original
-to 1e-13) made an evaluation 2.8x (four-bar) to 3.6x (six-bar) faster.
+최대 정적 힘으로 최적화한 4절 링크는 발에서 103 N을 버텨 점프 최적 설계보다 5.5배 큰 힘을 내지만 4 mm밖에 뛰지 못했다. 이는 leverage가 너무 작아서 모터가 금방 무부하 속도까지 돌아가 버리고, 그 속도에서는 토크가 0이 되어 더 이상 일을 하지 못하기 때문이다. 모터 출력은 P = T·ω = Ts·ω(1 − ω/ω0)이므로 ω = ω0/2에서 최대 Ts·ω0/4 = 10 W가 된다. 실제로 점프 최적 설계는 214 ms의 미는 시간 동안 모터를 무부하 속도의 절반 근처에 유지하는 것을 확인할 수 있었다. 즉 점프에 필요한 것은 힘이 아니라 출력(power)이다.
 
-Two choices were checked by measurement (`scripts/benchmark.py`). **Integrator:**
-at the accuracy used (height error about 1e-10), DOP853 needs 43 ms per jump,
-LSODA 1.4x, RK45 1.8x and the implicit Radau 6x as long: the motion is smooth
-and not stiff, so high-order explicit steps win. rtol 1e-8 is more than the
-optimizer needs; 1e-6 would have saved about 20 % of an evaluation.
-**Parallelism:** 16 processes are not 16 times faster. On a fixed batch of
-designs the speed-up is 5.7: the workers are busy 93 % of the time, but each
-evaluation takes 2.6x longer, because the extra processes run on efficiency
-cores and hyper-threads and share one power budget. Differential evolution
-reaches 4.3, since each generation waits for its slowest evaluation. Every
-worker count gives the same design. Beyond 8 processes little is gained
-(figure and tables: README section 7). The data of the surrogate model (89
-optimizations of 40 robots) took 1 h 51 min, as 16 one-process optimizations
-side by side, which avoids waiting for the slowest design of each generation;
-a prediction then takes under 1 ms instead of about a minute.
+### 2) 검토한 조건에서는 4절 링크로 충분하다 (Q2, Q3)
 
-## 7. Conclusions and limitations
+4절 링크는 같은 행정의 점질량 이상 전달 대비 99.8 %에 도달했고, 최적화기는 0 근처에서 시작해 점점 커지는 이상적인 leverage 곡선을 스스로 찾아냈다. seed 5개 중 4개가 1 % 이내로 일치하였다. 모터의 출력 한계(48 mm)와의 나머지 차이는 링크 때문이 아니라 행정이 유한하기 때문이다. 단, 이 결론은 이 모터, 이 설치 공간, 이 설계 규칙, 그리고 검토한 세 가지 형태(단일·4절·Stephenson 6절)에 대한 것이다.
 
-With a power-limited motor, mechanism complexity is worth little beyond a
-four-bar: it already reaches 99.8 % of a point-mass benchmark, and a constant
-gear ratio is within 2 %. What the design must get right is the leverage level
-(motor at half its no-load speed) and a long stroke. Real gains come from a
-different physical principle, energy storage, and then the motor's connection
-decides the design. An optimized design must keep margins on *all* its active
-limits to survive manufacturing; checking random samples is not enough to
-show that. These findings make the program an automatic designer for other
-robots: a physics-based surrogate with 3 constants, validated on unseen
-robots, chooses the motor and catches stuck optimizations; the full
-simulation, optimization and tolerance check then design and verify the leg.
+### 3) 복잡도를 늘려도 이득이 없다 (Q4)
 
-Limitations: planar model on a rail, no friction, no rotor inertia, rigid
-crank stop, no joint-strength check, one six-bar type (Stephenson), the spring
-optimizations do not converge to a single design, and the benchmark is exact
-only for a point mass. The design tool designs only four-bars, its motor
-catalog is an example, and its surrogate does not know the price of the
-safety margins for other robots (5.5 % for the study's robot; in the
-example the leg jumped 9 % less than screened).
+변수가 7개 더 많은 6절 링크는 오히려 42.7 mm로 덜 뛰었다. 이는 더 얻을 것이 남아 있지 않은 상태에서 링크만 무거워졌기 때문으로 볼 수 있다. 다리를 1.5배 키워도 0.1 mm, 전달각 규칙을 20°에서 40°로 바꿔도 1.4 %밖에 변하지 않았다. 심지어 잘 고른 일정한 비율의 기어-랙도 4절 링크보다 2 %만 낮다. 즉 중요한 것은 leverage 곡선의 모양이 아니라 그 크기(level)와 긴 행정이다.
+
+### 4) 에너지 저장은 이득이 있다 (Q5)
+
+모터로 비틀림 스프링을 천천히 감아 두면 출력 한계가 사라져 7~9배 높이 뛸 수 있었다. 하지만 결과가 모델 가정 하나에 크게 좌우되었다. 무부하 속도 이상에서 공회전하는 모터로 최적화한 설계(378 mm)는 그 속도에서 제동하는 일반 DC 모터에서는 21 mm밖에 뛰지 못했고, 제동 모터로 최적화한 설계(292 mm)는 두 모터 모두에서 잘 작동하였다.
+
+### 5) 제조 오차 (Q6)
+
+<p class="fig"><img src="results/figures/robustness.png" style="width:90%"></p>
+<p class="cap">&lt;Figure 5. 제조 오차(±0.5 mm, ±1°)의 영향 (좌: 점프 높이 변화, 우: 모든 규칙을 만족하는 비율과 모서리 검사)&gt;</p>
+
+±0.5 mm, ±1°의 오차에서 점프 높이는 1.5 % 이내로만 변했지만, 최적 4절 링크를 실제로 만들면 80 %가 규칙 하나 이상을 깼다. 이는 최적 설계가 여러 제약의 경계 위에 놓여 있기 때문이다. 한 규칙에만 여유를 두면 최적점이 다른 규칙의 경계로 옮겨갈 뿐이었다(40° 설계는 전달각은 지키지만 leverage 여유를 잃는다). 그래서 걸려 있는 모든 규칙에 여유를 두고(전달각 42°, 공간 각 변 6 mm 축소, 미끄러짐 3 %, leverage 13 mm/rad, 지면 위 18 mm) 다시 최적화하였다. 그 결과 4절 링크는 41.5 mm(−5.5 %)를 뛰면서 512개 모서리와 무작위 200개 모두에서 원래 규칙을 만족하는 것을 확인할 수 있었다. 여유의 대가는 효율이 아니라 행정(162 → 122 mm)이고, 그 행정에 대해서는 여전히 99.7 %이다.
+
+## 6. Inverse Design
+
+### 1) 발견을 설계 프로그램으로
+
+5장까지는 로봇 하나를 깊게 분석했지만, 실제 설계자는 반대로 묻는다. "몸통이 0.85 kg이고 100 mm를 뛰어야 하고 다리는 150 × 300 mm 안에 들어가야 한다. 어떤 모터, 어떤 다리가 필요하고 만들 수 있는가?" 6장의 프로그램은 5장의 발견을 그대로 설계 규칙으로 사용한다. Q2의 결과에 따라 4절 링크만 설계하고, Q3의 점질량 이상 전달 이론이 surrogate의 뼈대가 되며, Q6의 여유 설정과 모서리 검사가 그대로 공차 검사가 된다. 또 seed 비교에서 나온 "최적화 한 번은 믿을 수 없다"는 사실이 재실행 규칙이 되었다.
+
+### 2) Surrogate 모델
+
+모터를 최적화로 고르려면 카탈로그의 모터마다 최적화를 한 번씩 해야 한다(35개 × 약 1분). surrogate는 이를 1 ms 안의 예측으로 바꾸고, 최적화는 고른 모터에 대해서만 한두 번 실행한다. 모델은 점질량 이상 전달 이론에 실제 4절 링크의 사실 세 가지를 더한 것이다: 다리 질량(크기 1당 42 g), 공간이나 크랭크 회전으로 제한되는 행정(크기 1당 147 mm, 1.67 rad), 이상 전달 대비 효율(1.01). 데이터는 모터(1~4 N m, 10~40 rad/s), 몸통 질량(0.5~2 kg), 다리 크기(0.6~1.4)를 바꾼 40개 로봇의 최적 4절 링크이다(최적화 89회, 약 1시간 50분). 이 중 **24개로 상수를 맞추고, 범위 안의 다른 8개로 시험하고, 입력 하나가 범위 밖인 8개로 외삽을 시험**하였다.
+
+| 모델 | 시험 로봇: 평균 / 최대 오차 | 범위 밖: 최대 오차 |
+|:---|:---:|:---:|
+| 이론만 (출력 한계, 데이터 없음) | 63 % / 203 % | 210 % |
+| 물리 모델, 연구의 로봇 1개로 보정 | 2.7 % / 6.1 % | 18.6 % |
+| **물리 모델, 24개 로봇으로 상수 3개 피팅** | **1.7 % / 3.6 %** | **11.6 %** |
+| 로그 입력의 2차식 (계수 15개) | 1.6 % / 3.1 % | 6.9 % |
+| 신경망 (교차검증, 5개 평균) | 1.2 % / 2.6 % | 9.1 % |
+
+<p class="cap">&lt;Table 8. 처음 보는 로봇에 대한 예측 오차&gt;</p>
+
+이론만으로는 행정을 모르기 때문에 예측이 되지 않고, 최적화된 로봇 하나로 보정만 해도 꽤 정확해진다. 데이터는 가장 큰 오차를 줄이고, 무엇보다 그 크기를 **알게** 해 준다. 이 최대 오차(3.6 %)가 모터 선별의 안전 여유가 된다. 2차식과 신경망은 범위 안에서 비슷하게 정확하지만, 물리 모델은 상수 3개로 같은 정확도를 내고, 구조상 모터 출력 한계를 넘지 않으며, 행정과 필요한 leverage까지 알려준다. 24개 점과 4개 입력으로는 신경망이 2차식보다 나을 이유가 없었다. 또 데이터를 만들면서 최적화 86회 중 17회가 같은 로봇의 최고 seed보다 3 % 이상 낮게 멈춘 것을 발견했는데(최대 56 %), 이 중 15회는 "예측보다 최대 오차 이상 낮다"는 규칙으로 잡아낼 수 있었다. 그래서 프로그램은 이런 최적화를 다시 실행한다.
+
+### 3) 설계 예시
+
+<p class="fig"><img src="results/design_example/leg.png" style="width:30%"></p>
+<p class="cap">&lt;Figure 6. 역설계 결과로 나온 4절 링크 (흐린 선: 웅크린 자세, 진한 선: 이륙 자세)&gt;</p>
+
+| 단계 | 결과 |
+|:---:|:---|
+| ① 선별 | 35개 모터 13 ms, 20 W 모터는 여유 포함 89~94 mm로 목표 미달 |
+| ② 설계 | 30W-30 모터 (4 N m, 30 rad/s, 0.403 kg), seed 2개: 120.5 / 118.7 mm, 133 s |
+| 결과 | 점프 120.5 mm (예측 133.0 mm), 행정 114 mm, 점질량 기준 98.7 %, active: C3, C4, C6 |
+| ③ 검사 | 512개 모서리 중 규칙 위반 0개, 무작위 50개 모두 통과, 점프 최저 119.0 mm |
+
+<p class="cap">&lt;Table 9. 0.85 kg 몸통, 목표 100 mm의 역설계 과정 (results/design_example)&gt;</p>
+
+목표 100 mm에 대해 프로그램은 30 W 모터를 고르고 120.5 mm를 뛰는 다리를 설계했으며, 모델에서 정의한 공차(±0.5 mm, ±1°)의 모든 모서리에서 원래 설계 규칙을 만족하는 것을 확인하였다. 이전 실행에서 세 번째 seed가 58 mm에 멈춘 적이 있어, seed 하나로는 부족하다는 것도 다시 확인할 수 있었다.
+
+### 4) 지원 범위
+
+이 프로그램은 4절 링크만 설계하고, surrogate는 위의 입력 범위 안에서 검증되었다(범위 밖에서는 더 큰 외삽 오차를 여유로 사용). 모터 카탈로그는 크기 비례 규칙으로 만든 예시이고 실제 제품 데이터가 아니다. "공차 검사 통과"는 모델에서 정의한 공차와 설계 규칙 안에서의 의미이며, 관절 강도나 마찰은 검사하지 않는다. 또 여유를 둔 설계의 점프 손실은 로봇마다 달라서(연구의 로봇 5.5 %, 예시 9 %) 선별이 낙관적일 수 있는데, 이 경우 프로그램은 다음 모터로 넘어간다.
+
+## 7. Profiling & Performance
+
+| 항목 | 측정값 |
+|:---|:---:|
+| 전체 연구 (17개 경우, 설계 평가 630만 회, 16 프로세스) | 10 679 s (2시간 58분) |
+| 설계 평가 1회 (worker 기준) | 27 ms |
+| 제조 오차 분석 / surrogate 데이터 (최적화 89회) | 125 s / 약 1시간 50분 |
+| 엔진 벡터화 (`compiled.py`) 후 평가 속도 | 2.8배 (4절) ~ 3.6배 (6절) |
+| 점프 1회 적분: DOP853 / LSODA / RK45 / Radau | 43 ms / 1.4배 / 1.8배 / 6배 |
+| 16 프로세스 병렬 속도 향상 (고정 묶음 / DE) | 5.7배 / 4.3배 |
+| surrogate 예측 1회 vs 최적화 1회 | < 1 ms vs 약 1000 s |
+
+<p class="cap">&lt;Table 10. 계산 시간과 프로파일링 결과&gt;</p>
+
+`cProfile`로 확인한 결과 평가 시간의 절반 이상이 관절마다 작은 행렬을 만드는 코드(오른쪽 항 1번에 `rotation` 약 40회)에 쓰이고 있었다. 이를 모든 관절을 배열 연산으로 한 번에 계산하도록 바꾸었고(원래 코드와 1e-13 이내로 일치 확인), 평가가 2.8~3.6배 빨라졌다. 적분기는 운동이 매끄럽고 stiff하지 않기 때문에 고차 explicit 방법인 DOP853이 가장 빨랐다. 16 프로세스가 16배 빠르지 않은 이유는 추가 프로세스가 효율 코어와 하이퍼스레드에서 돌아 평가 1회가 2.6배 느려지기 때문이고, DE는 각 세대가 가장 느린 평가를 기다리므로 4.3배에 그쳤다. 프로세스 수와 관계없이 같은 설계가 나오는 것도 확인하였다.
+
+## 8. Conclusion & Limitations
+
+이 프로젝트에서 확인한 것을 정리하면 다음과 같다. 출력이 제한된 모터에서는 검토한 조건에서 4절 링크 이상의 복잡도가 거의 의미가 없었다. 4절 링크가 이미 점질량 기준의 99.8 %에 도달했고, 일정한 기어비도 2 % 이내였다. 설계가 맞춰야 할 것은 leverage의 크기(모터를 무부하 속도의 절반에 유지)와 긴 행정이다. 큰 이득은 에너지 저장이라는 다른 물리 원리에서 나왔고, 이때는 모터 연결 방식이 설계를 바꾼다. 최적 설계를 실제로 만들려면 걸려 있는 모든 제약에 여유를 두어야 하며, 무작위 표본만으로는 이를 보일 수 없고 최악 모서리 검사가 필요했다. 마지막으로 이 발견들을 묶어, 목표 점프 높이로부터 모터를 고르고 다리를 설계하고 공차까지 검사하는 역설계 프로그램을 만들었다. 이 프로그램은 오차가 측정된 물리 기반 surrogate로 최적화 횟수를 줄이고, 다물체 시뮬레이션과 최적화로 설계하고 검증한다.
+
+한계도 분명하다. 모델은 레일 위의 평면 운동이고 마찰, 로터 관성, 착지, 관절 강도는 고려하지 않았으며 크랭크 스토퍼는 강체로 가정하였다. 6절 링크는 Stephenson 형태 하나만 검토했고, 스프링 설계는 하나의 최적점으로 수렴하지 않았다. 점질량 기준은 점질량에 대해서만 정확한 benchmark이므로 엄밀한 상한이 아니다. 역설계 프로그램은 4절 링크만 설계하며 모터 카탈로그는 예시이다. 이 중 가장 큰 물리적 한계는 모터 모델과 스토퍼 가정으로 볼 수 있다. Q5에서 보았듯이 모터가 고속에서 어떻게 행동하는지가 스프링 설계를 완전히 바꾸었기 때문이다.

@@ -218,7 +218,7 @@ def test_the_next_motor_is_tried_when_the_leg_with_margins_is_not_buildable(monk
 
 def test_tolerance_check_of_the_study_design():
     """The study's robust four-bar met every rule at all 512 corners
-    (README 6.7); the check of the design tool must find the same."""
+    (docs/TECHNICAL_REPORT.md 6.7); the check of the design tool must find the same."""
     from linkjump.study import evaluate_record, load_config
 
     config = load_config("configs/default.json")
