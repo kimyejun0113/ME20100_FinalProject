@@ -334,7 +334,8 @@ configs/*.json
 | `surrogate.py` | Surrogate model that predicts the optimized jump in a millisecond (physics-based reduced model), with the models it was compared with; fit and validation on unseen robots. Used by the design tool to screen motors and to detect stuck optimizations. |
 | `dataset.py` | Optimized four-bars for 40 robots (motor, body mass, leg size): the data of the surrogate model. |
 | `scripts/profile_evaluation.py`, `scripts/benchmark.py` | Profiling of one evaluation; integrator comparison and parallel speed-up (section 7). |
-| `scripts/make_report_pdf.py` | `REPORT.md` to `REPORT.pdf`. |
+| `scripts/check_corner_heights.py` | The jump simulated at all 512 tolerance corners of three designs (section 6.7). |
+| `scripts/make_report_figures.py`, `scripts/make_report_pdf.py` | Figures of `REPORT.md`; `REPORT.md` to `REPORT.pdf`. |
 
 ### What the components hand to each other
 
@@ -424,6 +425,7 @@ Edge and the `markdown` package):
 ```
 python scripts/profile_evaluation.py
 python scripts/benchmark.py
+python scripts/check_corner_heights.py
 python scripts/make_report_pdf.py
 ```
 
@@ -817,12 +819,19 @@ means 30.1 deg -> 19.2 deg. The motor holding torque (spring designs) is in
 `summary.md`, section 7.
 
 * **The jump height is robust.** No built leg jumps more than 1.5 % less than
-  its design, and the worst corner costs 1.0 to 1.7 % for the four-bars
+  its design, and the predicted worst corner costs 1.0 to 1.7 % for the four-bars
   without a spring, 2.5 % for the spring design with a braking motor and 4.2 %
   for the linear worst corner of the six-bar. The optimum is
   flat with respect to the dimensions, as an optimum should be: the most
   sensitive dimension of the four-bar, the crank length, changes the jump by
   0.26 mm per mm (`summary.md`, section 7).
+* **What is simulated at the corners.** The design rules are checked at every
+  corner, but this check moves the leg quasi-statically through its stroke; the
+  jump is simulated only at the corner that the linear estimate predicts to be
+  the lowest (the jump column above). `python scripts/check_corner_heights.py`
+  simulates the jump at all 512 corners: the lowest is 43.1 mm for the highest
+  jumper (the estimate gave 43.3 mm), 40.8 mm for the design with margins and
+  117.4 mm for the 100 mm example of 6.9 (both equal to the estimate).
 * **The design limits are not.** 80 % of the built optimal four-bars break at
   least one rule; at the worst corner the transmission angle drops from 30 deg
   to 19 deg.
@@ -964,7 +973,8 @@ them.
   about a real four-bar: the leg has mass (mu per unit size, measured
   directly), its stroke is limited by the box (c_box x size) or by how far a
   crank can turn at the leverage the motor needs at take-off (c_crank x 2
-  v_P / w0, whichever is smaller), and the linkage reaches a share eta of the
+  v_P / w0), whichever is smaller (in the code a smooth minimum,
+  s = (s_box^-6 + s_crank^-6)^(-1/6)), and the linkage reaches a share eta of the
   ideal. c_box, c_crank and eta are fitted by least squares on log(height).
   The same model *calibrated on the study's one robot* (its leg mass, stroke
   and share of the benchmark) shows what the data add.

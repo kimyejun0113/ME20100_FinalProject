@@ -190,6 +190,7 @@ python -m linkjump.dataset
 python -m linkjump.surrogate
 python scripts/profile_evaluation.py
 python scripts/benchmark.py
+python scripts/check_corner_heights.py   # jump at all 512 tolerance corners
 python scripts/make_report_pdf.py
 ```
 

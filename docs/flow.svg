@@ -30,7 +30,7 @@
   <g text-anchor="middle">
     <text x="200" y="20" font-weight="bold">(a) 역설계 프로그램</text>
     <text x="200" y="60">입력: 목표 높이, 몸통 질량,</text><text x="200" y="78">다리 크기, 공차</text>
-    <text x="200" y="150">모터 고르기</text><text x="200" y="168">목표에 닿는 가장 가벼운 모터</text>
+    <text x="200" y="150">모터 고르기</text><text x="200" y="168">예측상 목표에 닿는 가장 가벼운 것</text>
     <text x="200" y="240">다리 설계</text><text x="200" y="258">가장 높이 뛰는 치수 찾기 → (b)</text>
     <text x="200" y="330">공차 검사</text><text x="200" y="348">조금 틀리게 만들어도 괜찮은가</text>
     <text x="200" y="441">목표 높이와 공차를</text><text x="200" y="459">모두 통과?</text>

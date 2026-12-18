@@ -117,6 +117,21 @@ does not mean none can occur (the 35 deg design: 0 of 200 samples, but 16 of
 512 corners). The worst-case stack-up linearizes each margin, sets every error
 to the end of its band that hurts most, and checks that corner and all 512.
 
+**Is the jump simulated at all 512 corners?**
+Not by the program: it checks the design rules there (a quasi-static sweep of
+the stroke) and simulates the jump at the one corner that a linear estimate
+predicts to be the lowest. `scripts/check_corner_heights.py` does simulate all
+of them. For the design with margins and the 100 mm example the estimate found
+the true lowest corner (40.8 and 117.4 mm); for the highest jumper it did not
+(43.3 mm estimated, 43.1 mm true).
+
+**Is the design the global optimum? Is 3.6 % a guaranteed error?**
+Neither. Differential evolution returns the best design it has tried; several
+seeds and the point-mass benchmark are evidence that little is left, not a
+proof. The motor is the lightest one in the catalog that the surrogate predicts
+to reach the target. 3.6 % is the largest error seen on 8 test robots. The
+final jump height always comes from the simulation, not from the surrogate.
+
 ## The design tool and the surrogate model (section 6.9)
 
 **The point-mass theory is fast and already gives 43.3 mm for the study's
@@ -154,7 +169,8 @@ mean), outside it is not (9.1 % against 11.6 % worst case, and a quadratic is
 better than both: 6.9 %). With 24 points and 4 inputs a 15-coefficient
 quadratic already fits as well, and the physics model does with 3 constants
 that mean something (42 g of leg per unit size, 147 mm of stroke, 96 deg of
-crank travel, 101 % of the ideal) and cannot exceed the motor's power limit.
+crank travel, 101 % of the ideal) and stays within about 1 % of the motor's
+power limit by construction.
 The model that is chosen is the simplest one that is accurate enough and
 whose error is known.
 

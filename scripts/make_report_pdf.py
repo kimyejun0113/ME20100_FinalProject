@@ -23,20 +23,21 @@ from latex2mathml.converter import convert as latex_to_mathml
 ROOT = Path(__file__).resolve().parents[1]
 
 CSS = """
-@page { size: A4; margin: 20mm 20mm 18mm 20mm; }
+@page { size: A4; margin: 18mm 20mm 18mm 20mm;
+        @bottom-center { content: counter(page); font: 9pt Arial, sans-serif; } }
 body { font-family: Arial, "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
-       font-size: 10pt; line-height: 1.62; color: #111; text-align: justify; word-break: keep-all; }
+       font-size: 10pt; line-height: 1.5; color: #111; text-align: justify; word-break: keep-all; }
 p.title { text-align: center; font-size: 15pt; margin: 0 0 4pt 0; }
 p.subtitle { text-align: center; font-size: 11pt; margin: 0 0 2pt 0; line-height: 1.45; }
 p.subtitle span { font-size: 9.5pt; color: #444; }
 p.author { text-align: right; font-size: 10pt; margin: 8pt 0 14pt 0; }
 p.links { text-align: right; text-indent: 0; font-size: 8pt; color: #555; margin: 0 0 12pt 0; }
-h2 { font-size: 11.5pt; font-weight: 600; margin: 18pt 0 6pt 0; }
+h2 { font-size: 11.5pt; font-weight: 600; margin: 14pt 0 5pt 0; }
 h2, h3 { page-break-after: avoid; }
 h3 { font-size: 10pt; font-weight: 600; margin: 11pt 0 4pt 0; }
 p { margin: 4pt 0; text-indent: 0.6em; }
 p.eq { text-align: center; text-indent: 0; margin: 6pt 0; }
-p.cap { page-break-before: avoid; text-align: center; text-indent: 0; font-size: 9pt; margin: 3pt 0 12pt 0; }
+p.cap { page-break-before: avoid; text-align: center; text-indent: 0; font-size: 9pt; margin: 3pt 0 9pt 0; }
 .long table { page-break-inside: auto; }
 tr { page-break-inside: avoid; }
 p.fig { text-align: center; text-indent: 0; margin: 8pt 0 0 0; }
@@ -44,7 +45,7 @@ p.fig img { display: inline-block; }
 p.foot { text-indent: 0; font-size: 8.6pt; color: #444; margin-top: 14pt; border-top: 1px solid #bbb; padding-top: 5pt; }
 table { border-collapse: collapse; margin: 6pt auto 0 auto; width: 100%; font-size: 8.8pt; line-height: 1.42;
         text-align: center; page-break-inside: avoid; }
-th, td { border: 1px solid #000; padding: 3.5pt 5pt; vertical-align: middle; }
+th, td { border: 1px solid #000; padding: 2.6pt 5pt; vertical-align: middle; }
 th { background: #e8e8e8; font-weight: 500; }
 code { font-family: Consolas, monospace; font-size: 8.6pt; }
 math { font-family: "Cambria Math", "STIX Two Math", math; font-size: 1.08em; }
