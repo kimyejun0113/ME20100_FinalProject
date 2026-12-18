@@ -186,6 +186,8 @@ Functional
 | F4 | Find the largest-static-force design and compare its jump with F3 |
 | F5 | Compare every design with the theory bounds and report its active limits |
 | F6 | Produce comparison figures and an animation |
+| F7 | Design tool: from a target jump height, body mass, leg size and tolerances, choose a motor of a catalog, optimize the four-bar and check it against manufacturing errors; if it breaks a rule within the tolerances, design it again (margins, then the next motor) (6.9) |
+| F8 | Design tool: predict the optimized jump of a robot without optimizing, with an error measured on robots not used for fitting, and flag optimizations stuck in a local optimum (6.9) |
 
 Performance
 
@@ -196,6 +198,8 @@ Performance
 | P3 | Same configuration and seed gives the same design; agreement between seeds is reported | `tests/test_system.py`, `tests/test_optimize.py`, `results/summary.md` |
 | P4 | Height changes by < 0.1 % with a 100x tighter integrator tolerance | `tests/test_system.py`, `results/summary.md` |
 | P5 | Total computation time is measured and reported | `results/summary.md` |
+| P6 | Surrogate prediction: largest error < 5 % on unseen robots inside the fitted ranges, reported outside them; under 1 ms per prediction | `results/surrogate/validation.md`, `tests/test_surrogate.py` |
+| P7 | Design tool: the chosen leg meets every design rule at all corners of the tolerance box, or the report says it does not | `tests/test_design_tool.py`, `results/design_example/report.txt` |
 
 Design limits (a design that breaks one is infeasible)
 
@@ -357,7 +361,7 @@ in the solver.
 | Differential evolution | The cost has jumps (feasible / infeasible), integer variables (assembly branch) and no gradient. It needs only cost values and evaluates a whole population at once, so it runs in parallel. |
 | Graded penalties in three tiers | Almost no random design is feasible (0 of 20 000 random four-bars), so the optimizer needs a slope that leads from "cannot be assembled" to "moves" to "within limits". |
 | Smallest static force over the stroke as "strongest" | The static force at one pose has no maximum: it grows without bound near a toggle position. The smallest force over the stroke is bounded and is what a designer would guarantee. |
-| Point-mass theory as a yardstick | An optimizer always returns *something*; without a bound nobody knows whether it is good. The theory gives the best any leg could do for the same stroke, so the remaining gap is measurable. |
+| Point-mass theory as a yardstick | An optimizer always returns *something*; without a bound nobody knows whether it is good. The theory gives what a point mass with an ideal transmission reaches over the same stroke, so the remaining gap can be measured (it is a benchmark, not a strict bound: link inertia can move a real leg slightly past it). |
 | Several random seeds per case | Differential evolution is stochastic. If independent runs end at the same height, the result is a real optimum; if not, it is reported as "best found". |
 | Re-optimizing with one limit changed | The price of a limit would be its Lagrange multiplier, but the limits are not smooth (minimum over the stroke, integer branches) and differential evolution gives no multipliers. Optimizing again measures the price directly. |
 | Monte Carlo for manufacturing errors | At an optimum on its limits, errors act very non-linearly on feasibility (a limit is broken or not). Sampling 200 built legs gives the share that stays within the limits; finite differences give which dimension matters most. 200 samples give the share to about +-3 %. |
@@ -471,7 +475,7 @@ print(jump.height, jump.takeoff_velocity, jump.end_reason)
 
 ## 5. Testing and validation
 
-`pytest` runs 173 tests in about 2 minutes. They are organized in three levels.
+`pytest` runs 175 tests in about 3 to 5 minutes. They are organized in three levels.
 
 ### Unit tests: one component, known answer
 
@@ -532,6 +536,9 @@ and closed-form geometry, and shares no code with the simulator.
 | P2 | energy balance of every reported design | error / motor work < 1e-4 |
 | P3 | run the same configuration twice, with 4 and with 2 processes | same design, same height |
 | P4 | reload a saved design file and simulate it again | same height; < 0.1 % change at another tolerance |
+| F7 | design tool with stand-ins for the optimizer and the tolerance check (`test_design_tool.py`) | target reached and not buildable: designed again with margins, then with the next motor; impossible target: clear message |
+| F7, P7 | the study's robust four-bar through the tolerance check of the tool | 0 of 512 corners break a rule |
+| F8, P6 | surrogate on 16 robots not used for fitting (`python -m linkjump.surrogate`) | 3.6 % largest error inside the ranges (README 6.9) |
 
 F4 (strongest design against highest-jumping design) is demonstrated by the
 full study in section 6.
@@ -857,10 +864,11 @@ seeds; the table gives every run.
 
 ![convergence](results/figures/convergence.png)
 
-* **Designs without a spring: optimal for their stroke, by two independent
-  arguments.** Most runs end at the same height, and that height is within
-  1 % of the theory bound for the same stroke. So at most 0.2 % (four-bar)
-  to 0.8 % (six-bar) could still be gained for that stroke.
+* **Designs without a spring: close to the best for their stroke, by two
+  independent arguments.** Most runs end at the same height, and that height
+  is within 1 % of the point-mass benchmark for the same stroke. So, as far as
+  the benchmark tells, about 0.2 % (four-bar) to 0.8 % (six-bar) is left for
+  that stroke. This is strong evidence, not a proof of a global optimum.
 * **Single runs do get stuck.** One four-bar run stopped at 33.0 mm and one
   six-bar run at 36.7 mm, in a local optimum. With one seed this would have
   gone unnoticed; with five it is visible and the best run is reported.
@@ -900,7 +908,8 @@ can it be built?* `linkjump/design.py` answers it in three steps:
       |           rerun with another seed if clearly below the prediction)
       v
     3. check      all 512 corners of the tolerance box + 50 random built legs       ~15 s
-      |           against the original design rules
+      |           against the original design rules; if a rule breaks: back to 2,
+      |           with margins if the leg had none, else with the next motor
       v
     motor, link dimensions, jump, active limits, buildable or not
 
@@ -1060,7 +1069,7 @@ power, Python 3.12, 16 worker processes.
 | Throughput | 593 evaluations per second |
 | Worker time per evaluation | 27 ms (16 x 10 679 s / 6 329 565) |
 | Manufacturing errors (8 designs: 200 legs each, plus up to 1024 corners) | 125 s |
-| Test suite | 173 tests, about 2 minutes |
+| Test suite | 175 tests, about 3 to 5 minutes |
 
 | Part of the study | Time [s] | Share |
 |---|---|---|
@@ -1207,7 +1216,7 @@ as in the study (right figure):
 | Max-force design = largest static force in the start pose | Largest value of the smallest static force over the stroke | The start-pose force has no maximum; it grows without bound near a toggle position. |
 | C7: motor can hold the start pose | Motor can hold every pose of the stroke | Needed so that the motor can wind up the spring by itself. |
 | All designs obey the size box | The single link is exempt from the box and foot-slide limits | A single bar cannot satisfy them at all; it is kept as a reference only. |
-| Report the best design found | Compare every design with a point-mass theory bound and list its active limits | Without a yardstick a number like 43.9 mm cannot be judged. The bound shows how much is left (0.2 %) and the active limits show what stops the design. |
+| Report the best design found | Compare every design with a point-mass theory bound and list its active limits | Without a yardstick a number like 43.9 mm cannot be judged. The benchmark shows about how much is left (0.2 %) and the active limits show what stops the design. |
 | (not in the proposal) | Five random seeds per main case, agreement between them reported | A single random run can stop in a local optimum (it happened, 6.8). |
 | (not in the proposal) | Size sweep, box and length ranges scaled together | Answers whether a larger leg is worth it (6.5). |
 | (not in the proposal) | Limit sweep, motor-model check, manufacturing errors | An optimum is only as good as its assumptions. These three checks found that the transmission rule is cheap, that the spring result depends on the motor model (378 mm vs 21 mm), and that built legs break the rules unless the design keeps a margin. |
@@ -1232,7 +1241,7 @@ as in the study (right figure):
   not checked (the 247 N peak ground force of the max-force design and the
   625 N of the spring design are not compared with any allowable load).
 * Only one type of six-bar (Stephenson type, a shank hung from the coupler) was
-  studied. Other six-bars could differ, but none can exceed the 46 to 48 mm
+  studied. Other six-bars could differ, but none is expected to exceed the 46 to 48 mm
   power limit.
 * The spring design depends on the allowed wind-up (one turn) and the motor's
   holding torque; the time and energy to wind it up are not counted.

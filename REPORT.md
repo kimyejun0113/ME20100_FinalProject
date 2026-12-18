@@ -46,7 +46,12 @@ jump height = rise of the centre of mass after take-off (v^2 / 2g).
 
 **Requirements**: joints closed to 1e-9 m; energy balance error < 1e-4 of the
 motor work; height unchanged (< 0.1 %) with a 100x tighter integrator
-tolerance; same seed gives the same design; computation time reported.
+tolerance; same seed gives the same design; computation time reported. For
+the design tool (Q7): from a target jump, body mass, leg size and tolerances,
+choose a motor, optimize the leg and check it at every corner of the
+tolerance box, designing it again if it fails (margins, then the next motor);
+surrogate error < 5 % on unseen robots inside the fitted ranges, measured
+and reported outside them.
 
 ## 2. Computational approach
 
@@ -77,7 +82,7 @@ On top, the design tool (`dataset`, `surrogate`, `design`, and the window
 
 ## 4. Testing and validation
 
-`pytest` runs 173 tests (about 2 minutes) on three levels.
+`pytest` runs 175 tests (about 3 to 5 minutes) on three levels.
 
 * **Unit** (one component, known answer): joint Jacobians against finite
   differences, motor curve, link mass properties, every design limit triggered
@@ -172,7 +177,8 @@ optimized jump with each of 35 catalog motors (motor mass added to the body)
 in 13 ms and keeps those that reach the target even with its largest
 validated error; (2) the four-bar is optimized for the lightest of them;
 (3) the leg is checked at all 512 corners of the tolerance box and on 50
-random built legs. The model is the point-mass ideal transmission of
+random built legs; a leg that breaks a rule there is designed again, with
+margins, then with the next motor. The model is the point-mass ideal transmission of
 `theory.py` plus three constants (leg mass, stroke limited by the box or the
 crank travel, efficiency), fitted to 24 robots optimized over the motor,
 body mass and size ranges (two seeds each) and tested on 16 robots it had not

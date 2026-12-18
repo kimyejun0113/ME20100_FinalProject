@@ -219,8 +219,12 @@ def design_for_target(target: float, body_mass: float, size_scale: float = 1.0,
                       progress=None, log=print) -> dict:
     """Screen the catalog with the surrogate, optimize the leg for the
     lightest motor that passes, and check it against manufacturing errors.
-    Falls back to the next passing motor (up to `max_candidates`) if the
-    optimized leg does not reach the target."""
+    If the leg misses the target, the next passing motor is tried. If it
+    reaches the target but breaks a design rule at some corner of the
+    tolerance box, it is designed again: with margins on every rule if it had
+    none, else with the next motor. At most `max_candidates` motors are tried.
+    If no leg is both high enough and buildable, the first leg that reached
+    the target is returned, marked as not buildable."""
     import time
 
     catalog = catalog if catalog is not None else load_catalog()
@@ -230,25 +234,41 @@ def design_for_target(target: float, body_mass: float, size_scale: float = 1.0,
     passing = [r for r in rows if r["passes"]]
     log(f"screened {len(rows)} motors in {1000 * screen_time:.0f} ms: {len(passing)} predicted to reach "
         f"{1000 * target:.0f} mm")
-    tried = []
-    for row in passing[:max_candidates]:
-        log(f"optimizing the leg for motor {row['motor']['name']} ...")
-        result = optimize_leg(row["robot"], robust=robust, workers=workers, optimizer=optimizer,
+    outcome = {"target": target, "body_mass": body_mass, "size_scale": size_scale, "screen": rows,
+               "screen_time": screen_time, "tried": [], "motor": None, "result": None}
+    attempts = [(row, robust) for row in passing[:max_candidates]]
+    fallback = None
+    while attempts:
+        row, margins = attempts.pop(0)
+        log(f"optimizing the leg for motor {row['motor']['name']}" + (" with margins" if margins else "") + " ...")
+        result = optimize_leg(row["robot"], robust=margins, workers=workers, optimizer=optimizer,
                               progress=progress)
         record = result["record"]
         height = record["metrics"]["height"] if record["feasible"] else 0.0
-        tried.append({"motor": row["motor"], "predicted": row["expected"], "height": height,
-                      "elapsed": record["elapsed"], "runs": record["runs"]})
+        tried = {"motor": row["motor"], "robust": margins, "predicted": row["expected"], "height": height,
+                 "elapsed": record["elapsed"], "runs": record["runs"], "buildable": None}
+        outcome["tried"].append(tried)
         log(f"  optimized jump {1000 * height:.1f} mm (predicted {1000 * row['expected']:.1f} mm)")
-        if height >= target:
-            result["motor"] = row["motor"]
-            log("checking manufacturing errors ...")
-            result["tolerance"] = tolerance_check(result, length_tolerance, angle_tolerance_deg)
-            return {"target": target, "body_mass": body_mass, "size_scale": size_scale, "screen": rows,
-                    "screen_time": screen_time, "tried": tried, "motor": row["motor"], "robot": row["robot"],
-                    "prediction": row["prediction"], "result": result}
-    return {"target": target, "body_mass": body_mass, "size_scale": size_scale, "screen": rows,
-            "screen_time": screen_time, "tried": tried, "motor": None, "result": None}
+        if height < target:
+            continue
+        result["motor"] = row["motor"]
+        log("checking manufacturing errors ...")
+        result["tolerance"] = tolerance_check(result, length_tolerance, angle_tolerance_deg)
+        tried["buildable"] = result["tolerance"]["passes"]
+        found = {**outcome, "motor": row["motor"], "robot": row["robot"], "prediction": row["prediction"],
+                 "result": result}
+        if tried["buildable"]:
+            return found
+        fallback = fallback or found
+        if not margins:
+            log("  breaks a design rule within the tolerances: designing it again with margins")
+            attempts.insert(0, (row, True))
+        else:
+            log("  breaks a design rule within the tolerances: trying the next motor")
+    if fallback is not None:
+        log("no leg is both high enough and buildable; the first leg that reached the target is shown")
+        return {**fallback, "tried": outcome["tried"]}
+    return outcome
 
 
 def format_value(name: str, value: float) -> str:
@@ -328,9 +348,11 @@ def report_inverse(outcome: dict) -> str:
         lines.append(f"   ... {len(rows) - 8} more")
     lines += ["", "2. Optimization of the leg:"]
     for tried in outcome["tried"]:
-        lines.append(f"   motor {tried['motor']['name']}: optimized jump {1000 * tried['height']:.1f} mm "
+        check = {True: ", buildable", False: ", breaks a rule within the tolerances"}.get(tried.get("buildable"), "")
+        lines.append(f"   motor {tried['motor']['name']}" + (" with margins" if tried.get("robust") else "")
+                     + f": optimized jump {1000 * tried['height']:.1f} mm "
                      f"(predicted {1000 * tried['predicted']:.1f} mm), {len(tried['runs'])} runs, "
-                     f"{tried['elapsed']:.0f} s")
+                     f"{tried['elapsed']:.0f} s{check}")
         lines += [f"     seed {run['seed']}: {1000 * run['height']:.1f} mm" for run in tried["runs"]]
     if outcome["result"] is None:
         lines.append("   no motor of the catalog reaches the target: lower the target, a lighter body or a "

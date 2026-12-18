@@ -167,6 +167,55 @@ def test_no_motor_reaches_an_impossible_target():
     assert "no motor of the catalog reaches the target" in report_inverse(outcome)
 
 
+def fake_design_steps(monkeypatch, heights: dict, buildable: dict) -> list:
+    """Replace the optimization and the tolerance check by stand-ins: the
+    height of a leg and whether it is buildable depend only on (motor, margins)."""
+    import linkjump.design as design
+
+    calls = []
+
+    def optimize(robot, robust=False, **_):
+        name = next(m["name"] for m in CATALOG if m["stall_torque"] == robot.stall_torque
+                    and m["mass"] == pytest.approx(robot.trunk_mass - 0.8))
+        calls.append((name, robust))
+        record = {"feasible": True, "metrics": {"height": heights[name, robust]}, "elapsed": 1.0, "runs": [],
+                  "values": {}}
+        return {"record": record, "key": (name, robust)}
+
+    def check(result, *_):
+        return {"passes": buildable[result["key"]]}
+    monkeypatch.setattr(design, "optimize_leg", optimize)
+    monkeypatch.setattr(design, "tolerance_check", check)
+    monkeypatch.setattr(design, "load_physics_model",
+                        lambda _path: PhysicsModel(validation={"test": {"mean_abs": 0.02, "max_abs": 0.05}}))
+    return calls
+
+
+def test_a_leg_that_breaks_a_rule_within_the_tolerances_is_designed_again(monkeypatch):
+    # without margins the leg reaches the target but is not buildable:
+    # the same motor is designed again with margins, and that one is kept
+    calls = fake_design_steps(monkeypatch, {("strong-light", False): 0.06, ("strong-light", True): 0.055},
+                              {("strong-light", False): False, ("strong-light", True): True})
+    outcome = design_for_target(0.05, 0.8, 1.0, CATALOG, robust=False, log=lambda _: None)
+    assert calls == [("strong-light", False), ("strong-light", True)]
+    assert outcome["result"]["key"] == ("strong-light", True)
+    assert [t["buildable"] for t in outcome["tried"]] == [False, True]
+
+
+def test_the_next_motor_is_tried_when_the_leg_with_margins_is_not_buildable(monkeypatch):
+    calls = fake_design_steps(monkeypatch, {("strong-light", True): 0.06, ("strong", True): 0.06},
+                              {("strong-light", True): False, ("strong", True): True})
+    outcome = design_for_target(0.04, 0.8, 1.0, CATALOG, robust=True, log=lambda _: None)
+    assert calls == [("strong-light", True), ("strong", True)]
+    assert outcome["motor"]["name"] == "strong"
+    # nothing buildable: the first leg that reached the target, marked as such
+    calls = fake_design_steps(monkeypatch, {("strong-light", True): 0.06, ("strong", True): 0.06},
+                              {("strong-light", True): False, ("strong", True): False})
+    outcome = design_for_target(0.04, 0.8, 1.0, CATALOG, robust=True, log=lambda _: None)
+    assert outcome["motor"]["name"] == "strong-light" and not outcome["result"]["tolerance"]["passes"]
+    assert len(outcome["tried"]) == 2
+
+
 def test_tolerance_check_of_the_study_design():
     """The study's robust four-bar met every rule at all 512 corners
     (README 6.7); the check of the design tool must find the same."""
