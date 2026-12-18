@@ -210,11 +210,3 @@ used as margin); the motor catalog is an example made from a scaling rule,
 not real products. "Passes the tolerance check" means: meets the model's
 design rules at every corner of the given tolerance box. All limitations:
 technical report section 9.
-
-## 7. Use of AI tools
-
-The code, tests and documents were written with Claude Code (see the commit
-history); ChatGPT and other AI tools were used to review them. The topic and
-the direction of the project are the author's. The code was checked against
-analytical solutions, an independently derived model and a theory benchmark
-(section 5).
