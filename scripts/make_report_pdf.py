@@ -49,14 +49,6 @@ math { font-family: "Cambria Math", "STIX Two Math", math; font-size: 1.08em; }
 div.eqn { text-align: center; margin: 7pt 0; page-break-inside: avoid; }
 div.eqn math { font-size: 1.12em; }
 img { max-width: 100%; }
-.flow { border: 1px solid #000; padding: 7pt 6pt 5pt 6pt; margin: 8pt 0 0 0; font-size: 8.3pt; line-height: 1.3; page-break-inside: avoid; }
-.flow .row { display: flex; align-items: center; margin: 3pt 0 7pt 0; }
-.flow .tag { width: 62pt; flex: none; font-weight: 600; text-align: left; }
-.flow .box { border: 1px solid #555; border-radius: 3pt; padding: 3pt 4pt; text-align: center; flex: 1; background: #fafafa; }
-.flow .box.hl { background: #e6f0fc; border-color: #257de0; }
-.flow .box small { color: #555; font-size: 7.6pt; }
-.flow .arr { flex: none; padding: 0 3pt; font-size: 11pt; }
-.flow .note { text-align: center; font-size: 8pt; color: #333; }
 .pair { display: flex; align-items: center; gap: 10pt; margin-top: 6pt; page-break-inside: avoid; }
 .pair > img { width: 26%; flex: none; }
 .pair > div { flex: 1; }
