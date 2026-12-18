@@ -107,8 +107,8 @@ rules and the three leg types optimized.
 | Four-bar + spring (braking / free-wheeling motor) | 292 / 378 mm | (stores energy) |
 
 * **Q1 The strongest leg is the worst jumper.** 5.5 times the foot force,
-  4 mm jump: its leverage is so small that the motor reaches its no-load
-  speed, where it has no torque. The best jumper keeps the motor near half
+  4 mm jump: its leverage is so small that the motor runs close to its
+  no-load speed, where little torque is left. The best jumper keeps the motor near half
   its no-load speed, where its power is largest.
 * **Q2, Q3 A four-bar was enough** in the conditions studied: 99.8 % of the
   point-mass benchmark for its stroke; the rest of the gap to the motor's

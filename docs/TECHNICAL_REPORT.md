@@ -12,7 +12,7 @@ here are the ones the code comments refer to.
 jump, and the question is where design effort still pays off:
 
 * **Q1: the strongest leg is the worst jumper (4 mm).** Its leverage is so small
-  that the motor spins at its no-load speed, where it has no torque left. The
+  that the motor spins close to its no-load speed, where little torque is left. The
   best jumper keeps the motor at half its no-load speed, at full power.
 * **Q2, Q3: in the conditions studied a four-bar is enough: 43.9 mm**, 99.8 % of a point-mass benchmark
   for the same stroke (section 2) and 91 % of the 48 mm the motor allows any
@@ -269,8 +269,8 @@ found by a 1-D search. This is the simplest alternative a linkage has to beat.
 (m = 1.05 kg.) Two things follow before any simulation: a longer stroke helps,
 with diminishing returns; and the leverage profile is worth only a few percent
 over a well-chosen constant ratio. What the leg design must get right is the
-*level* of the leverage (too small and the motor races at no-load speed with
-no torque left) and a long, straight stroke inside the box.
+*level* of the leverage (too small and the motor races close to its no-load
+speed with little torque left) and a long, straight stroke inside the box.
 
 ## 3. Program structure
 
