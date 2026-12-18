@@ -26,3 +26,6 @@ proposal_plan.md
 # Local run logs and scratch outputs
 *.log
 results_quick/
+
+# the report is kept as REPORT.md; the PDF is built locally (scripts/make_report_pdf.py)
+REPORT.pdf

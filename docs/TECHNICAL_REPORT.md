@@ -4,7 +4,7 @@
 
 This is the full technical documentation: every derivation, table, figure and
 test. Start with the [README](../README.md) (what the program does and how to
-run it) or the short report [`REPORT.pdf`](../REPORT.pdf). [`QA.md`](QA.md)
+run it) or the short report [`REPORT.md`](../REPORT.md). [`QA.md`](QA.md)
 answers the questions a reviewer would ask about the methods. Section numbers
 here are the ones the code comments refer to.
 

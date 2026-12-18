@@ -19,7 +19,7 @@ and a six-bar leg (Q1 to Q6); the findings then became the design tool (Q7).
 | Document | For |
 |---|---|
 | this README | what the program does, how to run it, the main results |
-| [`REPORT.pdf`](REPORT.pdf) ([`REPORT.md`](REPORT.md)) | the short report: problem, approach, implementation, testing, results (Korean) |
+| [`REPORT.md`](REPORT.md) | the short report: problem, approach, implementation, testing, results (Korean; `python scripts/make_report_pdf.py` prints it to a PDF) |
 | [`docs/TECHNICAL_REPORT.md`](docs/TECHNICAL_REPORT.md) | full technical documentation: every derivation, table, figure and test |
 | [`docs/QA.md`](docs/QA.md) | the questions a reviewer would ask about the methods, answered |
 
